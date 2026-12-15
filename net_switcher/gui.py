@@ -88,18 +88,21 @@ class ModeOptionRow(ctk.CTkFrame):
         subtitle: str,
         command: Callable[[], None],
     ) -> None:
-        super().__init__(parent, corner_radius=8, border_width=1, cursor="hand2")
+        super().__init__(parent, height=52, corner_radius=8, border_width=1, cursor="hand2")
+        self.grid_propagate(False)
         self._command = command
         self._selected = False
         self._hovered = False
         self._enabled = True
         self._theme: ThemePalette = get_theme("graphite")
         self._accent_color: str = self._theme.accent
+        self._last_render_key: Optional[tuple] = None
 
         self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure((0, 1), weight=1)
 
-        self.indicator = ctk.CTkFrame(self, width=3, height=28, corner_radius=2, border_width=0)
-        self.indicator.grid(row=0, column=0, rowspan=2, padx=(6, 8), pady=8, sticky="ns")
+        self.indicator = ctk.CTkFrame(self, width=3, height=30, corner_radius=2, border_width=0)
+        self.indicator.grid(row=0, column=0, rowspan=2, padx=(6, 8), pady=10, sticky="ns")
 
         self.title_lbl = ctk.CTkLabel(
             self,
@@ -107,7 +110,7 @@ class ModeOptionRow(ctk.CTkFrame):
             font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
             anchor="w",
         )
-        self.title_lbl.grid(row=0, column=1, padx=(0, 8), pady=(7, 0), sticky="ew")
+        self.title_lbl.grid(row=0, column=1, padx=(0, 8), pady=(6, 0), sticky="sw")
 
         self.sub_lbl = ctk.CTkLabel(
             self,
@@ -115,31 +118,42 @@ class ModeOptionRow(ctk.CTkFrame):
             font=ctk.CTkFont(family="Segoe UI", size=10),
             anchor="w",
         )
-        self.sub_lbl.grid(row=1, column=1, padx=(0, 8), pady=(0, 7), sticky="ew")
+        self.sub_lbl.grid(row=1, column=1, padx=(0, 8), pady=(0, 6), sticky="nw")
 
         self.dot_lbl = ctk.CTkLabel(self, text="", font=ctk.CTkFont(size=10), width=14)
         self.dot_lbl.grid(row=0, column=2, rowspan=2, padx=(0, 8))
 
         for widget in (self, self.indicator, self.title_lbl, self.sub_lbl, self.dot_lbl):
             widget.bind("<Button-1>", self._handle_click)
-            widget.bind("<Enter>", self._handle_enter)
-            widget.bind("<Leave>", self._handle_leave)
+        self.bind("<Enter>", self._handle_enter)
+        self.bind("<Leave>", self._handle_leave)
 
     def _handle_click(self, _event=None) -> None:
         if self._enabled:
             self._command()
 
     def _handle_enter(self, _event=None) -> None:
-        if not self._enabled:
+        if not self._enabled or self._hovered:
             return
         self._hovered = True
         self._refresh_visuals()
 
-    def _handle_leave(self, _event=None) -> None:
+    def _handle_leave(self, event=None) -> None:
+        if not self._hovered:
+            return
+        if event is not None:
+            under = self.winfo_containing(event.x_root, event.y_root)
+            cur = under
+            while cur is not None:
+                if cur == self:
+                    return
+                cur = getattr(cur, "master", None)
         self._hovered = False
         self._refresh_visuals()
 
     def set_enabled(self, enabled: bool) -> None:
+        if self._enabled == enabled:
+            return
         self._enabled = enabled
         self.configure(cursor="hand2" if enabled else "arrow")
 
@@ -150,6 +164,11 @@ class ModeOptionRow(ctk.CTkFrame):
         self._refresh_visuals()
 
     def _refresh_visuals(self) -> None:
+        render_key = (self._theme.key, self._selected, self._hovered, self._accent_color)
+        if render_key == self._last_render_key:
+            return
+        self._last_render_key = render_key
+
         t = self._theme
         if self._selected:
             self.configure(fg_color=t.bg_selected, border_color=t.border_strong)
@@ -194,7 +213,10 @@ class SparklineCanvas(tk.Canvas):
         self.redraw()
 
     def set_values(self, values: List[float]) -> None:
-        self._values = list(values) if values else [0.0, 0.0]
+        new_vals = list(values) if values else [0.0, 0.0]
+        if new_vals == self._values:
+            return
+        self._values = new_vals
         self.redraw()
 
     def redraw(self) -> None:
@@ -251,6 +273,8 @@ class SignalFlowCanvas(tk.Canvas):
         self._total_speed: str = "0 Mbps"
         self._phase: float = 0.0
         self._gaming_active_link: Optional[str] = None
+        self._last_static_key: Optional[tuple] = None
+        self._pulse_items: List[tuple] = []
         self.bind("<Configure>", lambda _e: self.redraw())
 
     def update_data(
@@ -274,8 +298,23 @@ class SignalFlowCanvas(tk.Canvas):
         self._total_speed = total_speed
         self._phase = phase
         self._gaming_active_link = gaming_active_link
-        self.configure(bg=theme.bg_card)
-        self.redraw()
+
+        static_key = (
+            theme.key,
+            mode,
+            eth_up,
+            wifi_up,
+            eth_speed,
+            wifi_speed,
+            total_speed,
+            gaming_active_link,
+        )
+        if static_key != self._last_static_key:
+            self._last_static_key = static_key
+            self.configure(bg=theme.bg_card)
+            self.redraw()
+        else:
+            self._update_pulse_positions()
 
     def _draw_pill(self, x1: float, y1: float, x2: float, y2: float, fill: str, outline: str, width: float = 1.2) -> None:
         r = min((y2 - y1) / 2.0, 10.0)
@@ -286,15 +325,38 @@ class SignalFlowCanvas(tk.Canvas):
         ]
         self.create_polygon(pts, smooth=True, fill=fill, outline=outline, width=width)
 
-    def _draw_pulse(self, p0, p1, p2, color: str, offset: float) -> None:
-        t = (self._phase + offset) % 1.0
+    @staticmethod
+    def _bezier_point(p0, p1, p2, t: float) -> tuple[float, float]:
         mt = 1.0 - t
         x = mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0]
         y = mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]
-        self.create_oval(x - 3.2, y - 3.2, x + 3.2, y + 3.2, fill=color, outline="")
+        return x, y
+
+    def _create_bezier_pulse(self, p0, p1, p2, color: str, offset: float) -> None:
+        x, y = self._bezier_point(p0, p1, p2, (self._phase + offset) % 1.0)
+        item = self.create_oval(x - 3.2, y - 3.2, x + 3.2, y + 3.2, fill=color, outline="")
+        self._pulse_items.append(("bezier", item, p0, p1, p2, offset))
+
+    def _create_line_pulse(self, x1: float, x2: float, y: float, color: str, offset: float) -> None:
+        px = x1 + (x2 - x1) * ((self._phase + offset) % 1.0)
+        item = self.create_oval(px - 3.2, y - 3.2, px + 3.2, y + 3.2, fill=color, outline="")
+        self._pulse_items.append(("line", item, x1, x2, y, offset))
+
+    def _update_pulse_positions(self) -> None:
+        for entry in self._pulse_items:
+            kind = entry[0]
+            if kind == "bezier":
+                _, item, p0, p1, p2, offset = entry
+                x, y = self._bezier_point(p0, p1, p2, (self._phase + offset) % 1.0)
+                self.coords(item, x - 3.2, y - 3.2, x + 3.2, y + 3.2)
+            else:
+                _, item, x1, x2, y, offset = entry
+                px = x1 + (x2 - x1) * ((self._phase + offset) % 1.0)
+                self.coords(item, px - 3.2, y - 3.2, px + 3.2, y + 3.2)
 
     def redraw(self) -> None:
         self.delete("all")
+        self._pulse_items.clear()
         t = self._theme
         w = max(self.winfo_width(), 480)
         h = max(self.winfo_height(), 100)
@@ -351,16 +413,14 @@ class SignalFlowCanvas(tk.Canvas):
         )
 
         if eth_active:
-            self._draw_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.0)
-            self._draw_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.5)
+            self._create_bezier_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.0)
+            self._create_bezier_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.5)
         if wifi_active:
-            self._draw_pulse(w_p0, w_p1, w_p2, t.wifi_color, 0.25)
-            self._draw_pulse(w_p0, w_p1, w_p2, t.wifi_color, 0.75)
+            self._create_bezier_pulse(w_p0, w_p1, w_p2, t.wifi_color, 0.25)
+            self._create_bezier_pulse(w_p0, w_p1, w_p2, t.wifi_color, 0.75)
         if out_active:
-            for off in (0.0, 0.5):
-                frac = (self._phase + off) % 1.0
-                px = (hub_x + hub_half_w) + (out_x1 - (hub_x + hub_half_w)) * frac
-                self.create_oval(px - 3.2, hub_y - 3.2, px + 3.2, hub_y + 3.2, fill=out_color, outline="")
+            self._create_line_pulse(hub_x + hub_half_w, out_x1, hub_y, out_color, 0.0)
+            self._create_line_pulse(hub_x + hub_half_w, out_x1, hub_y, out_color, 0.5)
 
         # Left node: Ethernet
         self._draw_pill(
@@ -460,6 +520,9 @@ class NetSwitcherApp(ctk.CTk):
         self._active_tab = "overview"
         self._anim_phase = 0.0
         self._logo_image: Optional[ctk.CTkImage] = None
+        self._ui_cache: Dict[str, object] = {}
+        self._controls_enabled: Optional[bool] = None
+        self._poll_counter = 0
 
         self.controller._on_log = self._enqueue_log
         self.controller._on_state_change = self._mark_dirty
@@ -1363,6 +1426,7 @@ class NetSwitcherApp(ctk.CTk):
         )
         self.log_box.configure(fg_color=t.bg_well, border_color=t.border, text_color=t.text_secondary)
 
+        self._ui_cache.clear()
         self._refresh_nav_styles()
         self._render_state()
 
@@ -1512,9 +1576,18 @@ class NetSwitcherApp(ctk.CTk):
         threading.Thread(target=_work, daemon=True).start()
 
     def _set_mode_controls_enabled(self, enabled: bool) -> None:
+        if self._controls_enabled == enabled:
+            return
+        self._controls_enabled = enabled
         for row in self.mode_rows.values():
             row.set_enabled(enabled)
         self.reset_btn.configure(state="normal" if enabled else "disabled")
+
+    def _set_if_changed(self, cache_key: str, value: object, apply_fn: Callable[[], None]) -> None:
+        if self._ui_cache.get(cache_key) == value:
+            return
+        self._ui_cache[cache_key] = value
+        apply_fn()
 
     # ------------------------------------------------------------------
     # Periodic UI Refresh & Animation
@@ -1533,10 +1606,19 @@ class NetSwitcherApp(ctk.CTk):
             self.log_box.see("end")
             self.log_box.configure(state="disabled")
 
-        self._anim_phase = (self._anim_phase + 0.032) % 1.0
-        self._dirty_state.clear()
-        self._render_state()
-        self.after(200, self._poll_updates)
+        self._anim_phase = (self._anim_phase + 0.025) % 1.0
+        self._poll_counter += 1
+
+        # Full state diff every 500ms (or immediately when controller signals a change);
+        # in between, only smoothly advance the canvas signal pulses with zero widget redraws.
+        if self._dirty_state.is_set() or (self._poll_counter % 4 == 0):
+            self._dirty_state.clear()
+            self._render_state()
+        elif self._active_tab == "overview":
+            self.flow_canvas._phase = self._anim_phase
+            self.flow_canvas._update_pulse_positions()
+
+        self.after(125, self._poll_updates)
 
     def _render_state(self) -> None:
         t = self.theme
@@ -1544,7 +1626,7 @@ class NetSwitcherApp(ctk.CTk):
             self._set_mode_controls_enabled(True)
 
         adapters: List[AdapterInfo] = list(self.controller.adapters)
-        names = [a.name for a in adapters] or ["(None)"]
+        names = tuple(a.name for a in adapters) or ("(None)",)
 
         health = self.controller.get_health_snapshot()
         stats = self.controller.get_proxy_stats()
@@ -1556,14 +1638,20 @@ class NetSwitcherApp(ctk.CTk):
         for key, card in (("ethernet", self.eth_card), ("wifi", self.wifi_card)):
             dropdown: ctk.CTkOptionMenu = card["dropdown"]  # type: ignore[assignment]
             var: tk.StringVar = card["var"]  # type: ignore[assignment]
-            dropdown.configure(values=names)
+            self._set_if_changed(
+                f"dd_vals_{key}",
+                names,
+                lambda dd=dropdown, vals=list(names): dd.configure(values=vals),
+            )
 
             selected = (
                 self.controller.config.ethernet_adapter
                 if key == "ethernet"
                 else self.controller.config.wifi_adapter
             )
-            var.set(selected if selected in names else "(None)")
+            desired_sel = selected if selected in names else "(None)"
+            if var.get() != desired_sel:
+                var.set(desired_sel)
 
             adapter = self.controller.get_adapter(key)
             h = health.get(key)
@@ -1578,26 +1666,26 @@ class NetSwitcherApp(ctk.CTk):
 
             is_online = False
             if adapter is None:
-                pill.configure(text="Not selected", fg_color=t.bg_well, text_color=t.text_muted)
-                meta_left.configure(text="IP: —\nRouter: —")
-                meta_right.configure(text="Priority: —\nMax Link: —")
+                pill_state = ("Not selected", t.bg_well, t.text_muted)
+                left_txt = "IP: —\nRouter: —"
+                right_txt = "Priority: —\nMax Link: —"
             else:
                 if adapter.status.lower() == "disabled":
-                    pill.configure(text="Disabled", fg_color=t.bg_well, text_color=t.text_muted)
+                    pill_state = ("Disabled", t.bg_well, t.text_muted)
                 elif h and h.last_checked > 0:
                     if h.online:
                         is_online = True
                         lat = f"{h.latency_ms:.0f} ms" if h.latency_ms is not None else "OK"
                         jit = f" ±{h.jitter_ms:.0f}" if (h.jitter_ms is not None and h.jitter_ms > 0) else ""
                         loss_str = f" · {h.loss_pct:.0f}% loss" if h.loss_pct > 0 else ""
-                        pill.configure(text=f"● Online · {lat}{jit}{loss_str}", fg_color=t.ok_bg, text_color=t.ok_color)
+                        pill_state = (f"● Online · {lat}{jit}{loss_str}", t.ok_bg, t.ok_color)
                     else:
-                        pill.configure(text="● Offline", fg_color=t.err_bg, text_color=t.err_color)
+                        pill_state = ("● Offline", t.err_bg, t.err_color)
                 elif adapter.is_up:
                     is_online = True
-                    pill.configure(text="● Connected", fg_color=t.bg_selected, text_color=t.accent)
+                    pill_state = ("● Connected", t.bg_selected, t.accent)
                 else:
-                    pill.configure(text=f"● {adapter.status}", fg_color=t.err_bg, text_color=t.err_color)
+                    pill_state = (f"● {adapter.status}", t.err_bg, t.err_color)
 
                 if adapter.metric is None:
                     priority_txt = "—"
@@ -1609,8 +1697,16 @@ class NetSwitcherApp(ctk.CTk):
                     priority_txt = f"Standby ({adapter.metric})"
                 else:
                     priority_txt = f"Balanced ({adapter.metric})"
-                meta_left.configure(text=f"IP: {adapter.ipv4 or '—'}\nRouter: {adapter.gateway or '—'}")
-                meta_right.configure(text=f"Priority: {priority_txt}\nMax Link: {adapter.link_speed or '—'}")
+                left_txt = f"IP: {adapter.ipv4 or '—'}\nRouter: {adapter.gateway or '—'}"
+                right_txt = f"Priority: {priority_txt}\nMax Link: {adapter.link_speed or '—'}"
+
+            self._set_if_changed(
+                f"pill_{key}",
+                pill_state,
+                lambda p=pill, st=pill_state: p.configure(text=st[0], fg_color=st[1], text_color=st[2]),
+            )
+            self._set_if_changed(f"ml_{key}", left_txt, lambda l=meta_left, txt=left_txt: l.configure(text=txt))
+            self._set_if_changed(f"mr_{key}", right_txt, lambda l=meta_right, txt=right_txt: l.configure(text=txt))
 
             if key == "ethernet":
                 eth_up = is_online
@@ -1618,8 +1714,10 @@ class NetSwitcherApp(ctk.CTk):
                 wifi_up = is_online
 
             if tm is not None:
-                down_lbl.configure(text=format_mbps(tm.down_mbps))
-                up_peak_lbl.configure(text=f"↑ {format_mbps(tm.up_mbps)}\nPeak {format_mbps(tm.peak_down_mbps)}")
+                down_txt = format_mbps(tm.down_mbps)
+                up_txt = f"↑ {format_mbps(tm.up_mbps)}\nPeak {format_mbps(tm.peak_down_mbps)}"
+                self._set_if_changed(f"dn_{key}", down_txt, lambda l=down_lbl, txt=down_txt: l.configure(text=txt))
+                self._set_if_changed(f"up_{key}", up_txt, lambda l=up_peak_lbl, txt=up_txt: l.configure(text=txt))
                 spark.set_values(tm.history_down)
 
         # Flow Visualizer
@@ -1637,7 +1735,7 @@ class NetSwitcherApp(ctk.CTk):
             gaming_active_link=self.controller.gaming_active_link,
         )
 
-        # Sidebar Mode Rows
+        # Sidebar Mode Rows (internally diff-guarded)
         mode = self.controller.current_mode
         mode_accents = {
             MODE_GAMING: t.ok_color,
@@ -1657,28 +1755,40 @@ class NetSwitcherApp(ctk.CTk):
             MODE_COMBINED: "Combined Links is active. The local proxy shares separate sites and apps across both connections.",
             MODE_DEFAULT: "Windows Default is active. Windows is automatically choosing your network priority.",
         }
-        self.mode_hint_lbl.configure(text=hints.get(mode, ""))
+        hint_txt = hints.get(mode, "")
+        self._set_if_changed("mode_hint", hint_txt, lambda txt=hint_txt: self.mode_hint_lbl.configure(text=txt))
 
         # Proxy Tab Endpoints & Stats
-        if self.controller.proxy.is_running:
-            self.proxy_status_pill.configure(text="● Running", fg_color=t.ok_bg, text_color=t.ok_color)
-        else:
-            self.proxy_status_pill.configure(text="Stopped", fg_color=t.bg_well, text_color=t.text_muted)
+        p_pill = ("● Running", t.ok_bg, t.ok_color) if self.controller.proxy.is_running else ("Stopped", t.bg_well, t.text_muted)
+        self._set_if_changed(
+            "proxy_pill",
+            p_pill,
+            lambda st=p_pill: self.proxy_status_pill.configure(text=st[0], fg_color=st[1], text_color=st[2]),
+        )
 
         for row in self.endpoint_rows:
-            row["addr_lbl"].configure(text=self._get_endpoint_address(str(row["key"])))
+            ekey = str(row["key"])
+            addr = self._get_endpoint_address(ekey)
+            self._set_if_changed(
+                f"ep_{ekey}",
+                addr,
+                lambda lbl=row["addr_lbl"], a=addr: lbl.configure(text=a),
+            )
 
         e_st = stats.get("ethernet")
         w_st = stats.get("wifi")
         if e_st and w_st:
-            self.proxy_stats_lbl.configure(
-                text=(
-                    f"Proxy Traffic Counters\n"
-                    f"Ethernet: {e_st.active_connections:>2} active · {e_st.total_connections:>4} total · "
-                    f"↑ {format_bytes(e_st.bytes_sent)} / ↓ {format_bytes(e_st.bytes_recv)}\n"
-                    f"Wi-Fi:    {w_st.active_connections:>2} active · {w_st.total_connections:>4} total · "
-                    f"↑ {format_bytes(w_st.bytes_sent)} / ↓ {format_bytes(w_st.bytes_recv)}"
-                )
+            p_stats_txt = (
+                f"Proxy Traffic Counters\n"
+                f"Ethernet: {e_st.active_connections:>2} active · {e_st.total_connections:>4} total · "
+                f"↑ {format_bytes(e_st.bytes_sent)} / ↓ {format_bytes(e_st.bytes_recv)}\n"
+                f"Wi-Fi:    {w_st.active_connections:>2} active · {w_st.total_connections:>4} total · "
+                f"↑ {format_bytes(w_st.bytes_sent)} / ↓ {format_bytes(w_st.bytes_recv)}"
+            )
+            self._set_if_changed(
+                "proxy_stats",
+                p_stats_txt,
+                lambda txt=p_stats_txt: self.proxy_stats_lbl.configure(text=txt),
             )
 
     def _on_close(self) -> None:
