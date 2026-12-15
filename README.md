@@ -4,54 +4,51 @@
 
 # NetSwitcher
 
-**Effortless control over two internet connections on Windows — switch between Ethernet, Wi-Fi / Mobile Hotspot, Gaming Stability, or Combined Mode in one click.**
+Switch between your Ethernet cable, Wi-Fi or mobile hotspot, Gaming Stability, or Combined mode on Windows with a single click.
 
-[![Download Latest Windows EXE](https://img.shields.io/badge/⬇_Download_NetSwitcher.exe-Latest_Release-F59E0B?style=for-the-badge&logo=windows)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)
+[![Download Latest Windows EXE](https://img.shields.io/badge/Download_NetSwitcher.exe-Latest_Release-4F8CFF?style=for-the-badge&logo=windows)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)
 [![All Releases](https://img.shields.io/badge/View_All_Releases-GitHub-1E293B?style=for-the-badge&logo=github)](https://github.com/Lionelapex/net-switcher/releases)
 
-![Windows 10 / 11](https://img.shields.io/badge/Windows-10_%2F_11-38BDF8?style=flat-square)
-![Android Coming Soon](https://img.shields.io/badge/Android-Coming_Soon-22C55E?style=flat-square&logo=android&logoColor=white)
-![License: MIT](https://img.shields.io/badge/Open_Source-MIT_License-F59E0B?style=flat-square)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-FB7185?style=flat-square)](CONTRIBUTING.md)
+![Windows 10 / 11](https://img.shields.io/badge/Windows-10_%2F_11-5B9BFF?style=flat-square)
+![Android Coming Soon](https://img.shields.io/badge/Android-Coming_Soon-4ADE80?style=flat-square&logo=android&logoColor=white)
+![License: MIT](https://img.shields.io/badge/Open_Source-MIT_License-D4A054?style=flat-square)
+[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-38BDB0?style=flat-square)](CONTRIBUTING.md)
 
 </div>
 
 ---
 
-## What Is NetSwitcher & How Does It Work? (Plain English)
+## What Is NetSwitcher and How Does It Work?
 
-Most people who have **two internet connections** on their computer—for example, a home **Ethernet cable** *plus* a **Wi-Fi network or phone LTE hotspot**—have no easy way to control which one Windows actually uses. If your main internet lags during a game, drops out during a call, or gets clogged by big downloads, you normally have to unplug cables or dig deep into Windows settings.
+Many people have two internet connections available on their Windows computer at the same time, such as a wired Ethernet cable at home along with a Wi-Fi network or a phone hotspot. Normally, Windows decides on its own which connection to use, and there is no simple button to switch between them. If your main connection starts lagging during a game, drops out during a call, or gets slowed down by large downloads, you usually have to unplug cables or dig through confusing Windows network menus.
 
-**NetSwitcher fixes that with one simple dashboard:**
-* **One-Click Switching:** Choose **Ethernet Only** or **Wi-Fi / LTE Only** anytime—no unplugging cables and zero slowdown (you get 100% of your real internet speed).
-* **Gaming Stability (Auto-Best):** Continuously checks ping, lag spikes (jitter), and packet loss on both connections in the background. It locks onto the steadiest connection automatically and switches to your backup if your main internet cuts out or starts dropping packets.
-* **Share Both Connections (Combined Mode):** Lets you spread separate websites, downloads, or specific apps across both connections at the same time—for example, locking your browser/downloads onto Wi-Fi so your Ethernet cable stays 100% dedicated to streaming or gaming.
-* **Live Speed Display:** Shows your real-time Download & Upload Mbps speeds and graphs for both connections right inside the app.
-* **100% Reversible:** One click on **Reset Windows Defaults** restores everything back to normal Windows settings anytime.
+NetSwitcher puts both of your internet connections into one clean desktop window so you can control them effortlessly. When you pick **Ethernet Only** or **Wi-Fi / LTE Only**, NetSwitcher tells Windows directly which connection should be your main one, so you get your full internet speed with no slowdown and no need to unplug anything. When you pick **Gaming Stability**, the app quietly watches both connections in the background, measures lag and dropped data, and automatically keeps you on whichever connection is steadiest. If your main internet goes down, it switches you over to your backup connection automatically.
+
+If you want to use both connections at the same time, **Combined Links** starts a small local router on your computer that spreads different websites, downloads, or apps across both Ethernet and Wi-Fi. For example, you can send web browsing and background downloads over Wi-Fi while keeping your Ethernet cable completely free for streaming or gaming. You can also watch live download and upload speeds on built-in graphs, and if you ever want to go back to normal, clicking **Reset Windows Defaults** puts every Windows setting back the way it was.
 
 ---
 
 ## Table of Contents
 
-1. [Quick Download (No Coding Needed)](#quick-download-no-coding-needed)
+1. [Quick Download (No Technical Setup Needed)](#quick-download-no-technical-setup-needed)
 2. [3-Step Visual Installation Guide](#3-step-visual-installation-guide)
 3. [Which Mode Should I Pick?](#which-mode-should-i-pick)
 4. [App Screenshots](#app-screenshots)
 5. [Coming Soon: NetSwitcher for Android](#coming-soon-netswitcher-for-android)
-6. [Frequently Asked Questions (Plain English)](#frequently-asked-questions-plain-english)
-7. [Open Source & Contributing](#open-source--contributing)
+6. [Frequently Asked Questions](#frequently-asked-questions)
+7. [Open Source and Contributing](#open-source-and-contributing)
 8. [Project Tree](#project-tree)
 9. [For Developers (Run or Build from Source)](#for-developers-run-or-build-from-source)
 
 ---
 
-## Quick Download (No Coding Needed)
+## Quick Download (No Technical Setup Needed)
 
-> **Just want to use the app? You do NOT need Python, Git, or any technical tools.**
+If you just want to use the app on your Windows computer, you do not need Python, Git, or any coding tools. Click the download link below to save `NetSwitcher.exe` directly to your computer, move it to your Desktop if you like, and double-click it to open.
 
-1. **[Click here to download `NetSwitcher.exe`](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)** *(or open the [**Releases**](https://github.com/Lionelapex/net-switcher/releases) page on the right side of GitHub and download `NetSwitcher.exe`)*.
-2. Save `NetSwitcher.exe` anywhere convenient (like your **Desktop**).
-3. Double-click **`NetSwitcher.exe`** to launch it!
+1. **[Download NetSwitcher.exe (Latest Release)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)** or open the [Releases page](https://github.com/Lionelapex/net-switcher/releases) to view all versions.
+2. Save `NetSwitcher.exe` to your Desktop or Downloads folder.
+3. Double-click `NetSwitcher.exe` to launch the app.
 
 ---
 
@@ -59,38 +56,33 @@ Most people who have **two internet connections** on their computer—for exampl
 
 ![How to install NetSwitcher in 30 seconds](docs/images/install-steps.png)
 
-### What to click on first launch
-1. **If Windows SmartScreen appears** (*"Windows protected your PC"*):
-   * Click **More info** → then click **Run anyway**. *(This appears on newly published free open-source `.exe` files that don't have a paid corporate signing certificate.)*
-2. **When Windows asks for Administrator permission:**
-   * Click **Yes**. NetSwitcher needs this permission so Windows allows it to switch your Ethernet and Wi-Fi priority.
-3. **Pin to your Taskbar for easy access:**
-   * While NetSwitcher is open, right-click its icon on your Windows Taskbar and select **Pin to taskbar**. Next time, just click it once to open!
+The first time you open `NetSwitcher.exe`, Windows may show a blue protection box that says "Windows protected your PC". This is completely normal for free open-source apps that have not purchased an expensive commercial Microsoft certificate. Simply click **More info** and then click **Run anyway**.
+
+Next, Windows will ask if you want to allow the app to make changes to your device. Click **Yes**. NetSwitcher needs this permission because Windows only allows administrator apps to switch which network connection is active. Once the app opens, right-click its icon on your Windows Taskbar and choose **Pin to taskbar** so you can launch it with a single click anytime.
 
 ---
 
 ## Which Mode Should I Pick?
 
-![Quick guide to NetSwitcher's 4 routing modes](docs/images/modes-guide.png)
+![Quick guide to NetSwitcher modes](docs/images/modes-guide.png)
 
-| Mode | Best For | Adds Latency? | Keeps Full Speed? |
-| :--- | :--- | :---: | :---: |
-| **Gaming Stability (Auto)** | Online gaming & calls — auto-picks lowest-lag, lowest-loss link with warm backup | No (`0 ms`) | Yes (full native speed) |
-| **Ethernet Only** | Downloads, streaming & daily use over cable | No (`0 ms`) | Yes (full 1 Gbps+ NIC speed) |
-| **Wi-Fi / LTE Only** | Switching cleanly onto Wi-Fi or mobile hotspot | No (`0 ms`) | Yes (full wireless speed) |
-| **Combined Links** | Sharing separate websites, multi-part downloads, or locking specific apps to Wi-Fi vs. Ethernet | Local proxy | Splits across both links |
+**Gaming Stability** is the best choice if you play online games or join video calls. It automatically picks whichever connection has the lowest lag and fewest dropped packets, sends your traffic straight through Windows with no extra delay, and keeps your second connection ready as an automatic backup.
+
+**Ethernet Only** sends all of your internet traffic straight through your cable at full speed, including 1 Gbps connections and faster. **Wi-Fi / LTE Only** switches cleanly to your wireless network or mobile hotspot. **Combined Links** lets you share traffic across both connections at the same time, either automatically for your web browsers or by locking specific apps to Ethernet or Wi-Fi.
 
 ---
 
 ## App Screenshots
 
-### Overview & Live Telemetry
-Live animated signal flow, real-time Download/Upload Mbps speedometers, 45-second sparklines, ping/jitter/loss badges, plain-English setting descriptions, and 4 switchable color themes (**Obsidian Gold**, **Emerald Terminal**, **Crimson Carbon**, and **Titanium Light**):
+### Overview and Live Telemetry
+
+The main screen shows a live visual diagram of where your internet traffic is flowing, real-time download and upload speeds, live graphs for both connections, plain-English explanations under every setting, and four built-in themes (**Graphite Pro**, **Obsidian Brass**, **Nordic Slate**, and **Studio Light**).
 
 ![NetSwitcher Overview and Live Telemetry](docs/images/app-overview.png)
 
-### Combined Proxy & App Splitting
-Control how traffic splits between Ethernet and Wi-Fi, enable automatic browser routing, or copy dedicated local addresses to lock individual apps to a specific connection:
+### Combined Proxy and App Splitting
+
+The Combined Proxy view lets you decide how websites and downloads are divided between Ethernet and Wi-Fi, adjust the percentage split with a slider, turn on automatic browser routing, and copy ready-to-use local addresses for locking specific apps to one connection.
 
 ![NetSwitcher Combined Proxy and App Splitting](docs/images/app-proxy.png)
 
@@ -98,58 +90,51 @@ Control how traffic splits between Ethernet and Wi-Fi, enable automatic browser 
 
 ## Coming Soon: NetSwitcher for Android
 
-> **Status: Planned / In Development**
+An Android version of NetSwitcher is currently planned and in development. It will bring the same simple experience to Android phones by watching both your Wi-Fi and your mobile data at the same time, helping your phone stay on whichever connection delivers better speed and stability.
 
-An **Android version of NetSwitcher** is coming soon! It is being designed to bring the same clean, effortless dual-link control to your phone:
-* **Smart Mobile Data + Wi-Fi Switching:** Keeps an eye on both your Wi-Fi and 4G/5G mobile data simultaneously so your phone stays on whichever connection has optimal speeds and lowest lag.
-* **Automatic Backup Failover:** Instantly hands off to mobile data if your Wi-Fi signal weakens or stalls.
-* **Per-App Routing & Live Telemetry:** Live ping, stability, and speed readouts with the same modern Obsidian-Gold console design.
-
-Interested in helping build or beta-test the Android app? Star/Watch this repo or open a [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md)!
+If you would like to follow progress, test early builds, or suggest ideas for the Android app, star or watch this repository or open a [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
 
 ---
 
-## Frequently Asked Questions (Plain English)
+## Frequently Asked Questions
 
 <details>
-<summary><b>Windows says "Windows protected your PC" — is this safe?</b></summary>
+<summary><b>Windows says "Windows protected your PC". Is this app safe?</b></summary>
 
-Yes! All of NetSwitcher's source code is 100% open and visible in this repository, and the official `NetSwitcher.exe` in [Releases](https://github.com/Lionelapex/net-switcher/releases) is built automatically by GitHub Actions directly from this code. Windows shows SmartScreen for independent open-source apps that don't have a paid corporate certificate—just click **More info → Run anyway**.
+Yes. All of NetSwitcher's source code is completely open for anyone to read right here on GitHub, and the downloadable `NetSwitcher.exe` in [Releases](https://github.com/Lionelapex/net-switcher/releases) is built automatically by GitHub directly from this code. Windows displays that warning for independent free apps that do not pay for a corporate signing certificate. Click **More info** and then **Run anyway** to open it.
 </details>
 
 <details>
 <summary><b>Why does NetSwitcher ask for Administrator permission?</b></summary>
 
-Windows restricts regular apps from changing network adapter priority (interface metrics) or enabling/disabling Wi-Fi and Ethernet cards. Clicking **Yes** gives NetSwitcher permission to switch your active connection cleanly.
+Windows blocks regular apps from changing which network connection has priority or turning Wi-Fi and Ethernet adapters on and off. Clicking **Yes** gives NetSwitcher permission to switch your active connection properly.
 </details>
 
 <details>
-<summary><b>How do I undo everything if I stop using NetSwitcher?</b></summary>
+<summary><b>How do I undo everything if I stop using the app?</b></summary>
 
-Click **Reset Windows Defaults** in the bottom-left corner of the app. It re-enables both adapters, restores Windows automatic network priority, and restores your original Windows proxy settings.
+Click **Reset Windows Defaults** at the bottom-left corner of the window. It turns both network adapters back on, restores automatic Windows network priority, and restores your original Windows browser proxy settings.
 </details>
 
 <details>
-<summary><b>If I pick Ethernet Only on a 1 Gbps connection, will I get my full speed?</b></summary>
+<summary><b>If I pick Ethernet Only on a fast 1 Gbps line, will I get my full speed?</b></summary>
 
-Yes—100%. In **Ethernet Only**, **Wi-Fi Only**, and **Gaming Stability** modes, NetSwitcher stops its local proxy and routes traffic directly through Windows at full native hardware speed with zero slowdown.
+Yes. In **Ethernet Only**, **Wi-Fi / LTE Only**, and **Gaming Stability** modes, NetSwitcher turns off its local proxy and routes your traffic directly through Windows at full native hardware speed with zero slowdown.
 </details>
 
 <details>
-<summary><b>Will Combined Mode double my Speedtest.net result?</b></summary>
+<summary><b>Will Combined Mode double my speed test number?</b></summary>
 
-Usually not on a single-connection speed test—Ethernet and Wi-Fi have two different public IP addresses, so any single stream (like one livestream or one game connection) stays on one link. **Combined Mode** shines when doing multiple things at once (multi-connection downloads, browsing while streaming, or locking background apps to Wi-Fi via `127.0.0.1:10811` so Ethernet stays 100% dedicated to your stream or game).
+Usually not on a single-connection speed test. Because your Ethernet and Wi-Fi connections have two separate internet addresses, any single stream (like one livestream or one game match) stays on one connection. Combined Mode helps most when you are doing several things at once, such as downloading multiple files, browsing while streaming, or locking background apps to Wi-Fi so your Ethernet cable stays completely clear.
 </details>
 
 ---
 
-## Open Source & Contributing
+## Open Source and Contributing
 
-NetSwitcher is **100% open source** under the [MIT License](LICENSE)—everyone is welcome to inspect the code, suggest features, report bugs, or contribute improvements (for Windows or the upcoming Android app)!
+NetSwitcher is free and open source under the [MIT License](LICENSE). Anyone is welcome to read the code, report problems, suggest improvements, or contribute new features for Windows and the upcoming Android version.
 
-* Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full step-by-step guide.
-* **Protected `main` branch:** All changes go through **Pull Requests**, must pass automated CI tests, and are reviewed by `@Lionelapex` before merging. No direct pushes or force-pushes are allowed.
-* Found an issue or have an idea? Open a [Bug Report](https://github.com/Lionelapex/net-switcher/issues/new?template=bug_report.md) or [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
+To keep the project clean and dependable for everyday users, direct pushes and force pushes to `main` are blocked. Every change must come through a Pull Request, pass the automated test suite, and be reviewed and approved by `@Lionelapex` before merging. Please read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, or open a [Bug Report](https://github.com/Lionelapex/net-switcher/issues/new?template=bug_report.md) or [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
 
 ---
 
@@ -157,62 +142,63 @@ NetSwitcher is **100% open source** under the [MIT License](LICENSE)—everyone 
 
 ```text
 net-switcher/
-├── main.py                              # App launcher (GUI + CLI)
-├── install_and_build.bat                # 1-click source setup: installs deps, builds .exe & shortcuts
-├── build_exe.ps1                        # Builds standalone dist/NetSwitcher.exe via PyInstaller
-├── install_shortcuts.ps1                # Creates Desktop & Start Menu shortcuts
-├── run_as_admin.bat                     # Launches main.py directly with Admin elevation
-├── build_icon.py                        # Generates assets/NetSwitcher.ico & docs/images/logo.png
-├── requirements.txt                     # Python dependencies
-├── CONTRIBUTING.md                      # Open-source contribution guide & review rules
+├── main.py                              # App launcher for both desktop GUI and CLI
+├── install_and_build.bat                # One-click script to install deps, build .exe, and add shortcuts
+├── build_exe.ps1                        # Builds standalone dist/NetSwitcher.exe using PyInstaller
+├── install_shortcuts.ps1                # Creates Desktop and Start Menu shortcuts
+├── run_as_admin.bat                     # Launches main.py directly with Administrator permission
+├── build_icon.py                        # Generates assets/NetSwitcher.ico and PNG logos
+├── requirements.txt                     # Python package requirements
+├── CONTRIBUTING.md                      # Open-source contribution guide and review rules
 ├── LICENSE                              # MIT License
 ├── assets/
-│   └── NetSwitcher.ico                  # Multi-resolution Windows app icon
+│   ├── NetSwitcher.ico                  # Multi-resolution Windows app icon
+│   └── logo.png                         # App logo displayed inside the window
 ├── docs/
-│   └── images/                          # README logo, screenshots & visual install guides
+│   └── images/                          # README logo, app screenshots, and install guides
 │       ├── logo.png
 │       ├── app-overview.png
 │       ├── app-proxy.png
 │       ├── install-steps.png
 │       └── modes-guide.png
 ├── net_switcher/
-│   ├── adapters.py                      # Windows adapter discovery, metrics & system proxy helpers
-│   ├── config.py                        # Persistent settings (AppData when packaged as .exe)
-│   ├── controller.py                    # Mode switching, Gaming Stability & auto-failover logic
-│   ├── gui.py                           # Bespoke multi-theme CustomTkinter desktop console
-│   ├── monitor.py                       # Per-link ping, jitter, packet loss & stability scoring
-│   ├── proxy.py                         # Local async HTTP/HTTPS, SOCKS5 & per-app pinned proxy
-│   ├── telemetry.py                     # Native Windows iphlpapi.dll live Mbps reader
-│   └── themes.py                        # 4 curated color palettes
+│   ├── adapters.py                      # Windows adapter discovery, priority switching, and system proxy
+│   ├── config.py                        # Saved user preferences (stored in AppData for the .exe)
+│   ├── controller.py                    # Mode switching, Gaming Stability, and auto-failover logic
+│   ├── gui.py                           # Desktop user interface and live visual charts
+│   ├── monitor.py                       # Per-link ping, jitter, packet loss, and stability checks
+│   ├── proxy.py                         # Local HTTP/HTTPS, SOCKS5, and per-app pinned proxy
+│   ├── telemetry.py                     # Native Windows live Mbps speed reader
+│   └── themes.py                        # Four built-in color themes
 ├── tests/
-│   └── test_net_switcher.py             # Unit & live proxy integration test suite
+│   └── test_net_switcher.py             # Automated unit and proxy integration tests
 └── .github/
-    ├── CODEOWNERS                       # Requires @Lionelapex review on all Pull Requests
-    ├── pull_request_template.md         # Standard contributor PR checklist
+    ├── CODEOWNERS                       # Assigns @Lionelapex as required reviewer on all PRs
+    ├── pull_request_template.md         # Contributor pull request checklist
     ├── ISSUE_TEMPLATE/
-    │   ├── bug_report.md                # Bug report template
-    │   └── feature_request.md           # Feature request template
+    │   ├── bug_report.md                # Bug report form
+    │   └── feature_request.md           # Feature request form
     └── workflows/
-        └── release.yml                  # Auto-tests & builds NetSwitcher.exe on PRs & Releases
+        └── release.yml                  # Runs tests and builds NetSwitcher.exe automatically
 ```
 
 ---
 
 ## For Developers (Run or Build from Source)
 
-### One-Click Build from Source (Windows 10 / 11, Python 3.10+)
-Clone this repository and double-click **`install_and_build.bat`**—it installs dependencies, compiles `dist\NetSwitcher.exe`, and creates Desktop & Start Menu shortcuts automatically.
+If you want to modify the code or build your own copy from source on Windows 10 or 11 with Python 3.10 or newer, clone the repository and double-click `install_and_build.bat`. It installs the Python requirements, builds `dist\NetSwitcher.exe`, and creates Desktop and Start Menu shortcuts automatically.
 
-### Run Directly with Python
+You can also run the app directly from Python:
+
 ```powershell
 git clone https://github.com/Lionelapex/net-switcher.git
 cd net-switcher
 pip install -r requirements.txt
 python main.py
 ```
-*(Tip: run `python main.py --demo` to preview the UI safely with simulated Ethernet/Wi-Fi adapters without Administrator rights.)*
 
-### Command-Line Usage
+To preview the interface safely with simulated adapters without Administrator rights, run `python main.py --demo`. You can also control modes from the command line:
+
 ```powershell
 python main.py status
 python main.py mode gaming
@@ -222,7 +208,8 @@ python main.py mode combined --policy sticky_host --weight 60 --system-proxy
 python main.py mode default
 ```
 
-### Run Automated Tests
+To run the automated test suite:
+
 ```powershell
 pytest -v
 ```

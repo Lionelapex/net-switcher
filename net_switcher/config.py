@@ -34,7 +34,7 @@ class AppConfig:
     ethernet_pin_port: int = 10810
     wifi_pin_port: int = 10811
     apply_system_proxy: bool = False
-    theme: str = "obsidian_amber"
+    theme: str = "graphite"
 
     def save(self, path: Path = DEFAULT_CONFIG_PATH) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

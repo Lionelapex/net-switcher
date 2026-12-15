@@ -12,6 +12,7 @@ python -m PyInstaller `
     --name NetSwitcher `
     --icon assets\NetSwitcher.ico `
     --add-data "assets\NetSwitcher.ico;assets" `
+    --add-data "assets\logo.png;assets" `
     --collect-data customtkinter `
     main.py
 

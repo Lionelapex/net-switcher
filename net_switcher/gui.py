@@ -1,4 +1,4 @@
-"""Bespoke multi-theme desktop console GUI for NetSwitcher."""
+"""Refined, native-style desktop console GUI for NetSwitcher."""
 
 from __future__ import annotations
 
@@ -8,9 +8,10 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import customtkinter as ctk
+from PIL import Image
 
 from .adapters import AdapterInfo, relaunch_as_admin
 from .controller import (
@@ -53,41 +54,134 @@ POLICY_KEY_TO_DISPLAY = {v: k for k, v in POLICY_DISPLAY_TO_KEY.items()}
 POLICY_HELP_TEXT = {
     "sticky_host": (
         "Best for everyday use: keeps each website on one connection so your logins, "
-        "shopping carts, and streams don't get disconnected."
+        "shopping carts, and streams stay connected."
     ),
     "weighted": (
-        "Splits new connections according to the percentage slider below "
+        "Divides new connections using the percentage slider below "
         "(for example, 70% cable / 30% Wi-Fi)."
     ),
     "round_robin": (
-        "Takes turns sending every new connection to Ethernet, then Wi-Fi. "
-        "Useful for multi-part downloads, though some websites may ask you to log in again."
+        "Alternates each new connection between Ethernet and Wi-Fi. "
+        "Useful for multi-part downloads, though some websites may ask you to sign in again."
     ),
 }
 
 STRATEGY_HELP_TEXT = {
     "metric": (
-        "Fast Metric: Switches almost instantly while keeping your other connection "
-        "quietly on standby in case you need it."
+        "Switches almost instantly by changing route priority while keeping "
+        "your other connection quietly on standby."
     ),
     "strict": (
-        "Strict Disable: Completely turns off the other network adapter so every open "
-        "app is forced to move onto your chosen connection."
+        "Turns off the unused network adapter completely so open apps are "
+        "forced to reconnect on your chosen link."
     ),
 }
 
 
-class SparklineCanvas(tk.Canvas):
-    """Custom smooth filled area sparkline for live NIC throughput."""
+class ModeOptionRow(ctk.CTkFrame):
+    """Restrained pro-desktop selectable mode row with subtle left accent indicator."""
 
-    def __init__(self, parent, height: int = 76, **kwargs) -> None:
+    def __init__(
+        self,
+        parent,
+        title: str,
+        subtitle: str,
+        command: Callable[[], None],
+    ) -> None:
+        super().__init__(parent, corner_radius=8, border_width=1, cursor="hand2")
+        self._command = command
+        self._selected = False
+        self._hovered = False
+        self._enabled = True
+        self._theme: ThemePalette = get_theme("graphite")
+        self._accent_color: str = self._theme.accent
+
+        self.grid_columnconfigure(1, weight=1)
+
+        self.indicator = ctk.CTkFrame(self, width=3, height=28, corner_radius=2, border_width=0)
+        self.indicator.grid(row=0, column=0, rowspan=2, padx=(6, 8), pady=8, sticky="ns")
+
+        self.title_lbl = ctk.CTkLabel(
+            self,
+            text=title,
+            font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+            anchor="w",
+        )
+        self.title_lbl.grid(row=0, column=1, padx=(0, 8), pady=(7, 0), sticky="ew")
+
+        self.sub_lbl = ctk.CTkLabel(
+            self,
+            text=subtitle,
+            font=ctk.CTkFont(family="Segoe UI", size=10),
+            anchor="w",
+        )
+        self.sub_lbl.grid(row=1, column=1, padx=(0, 8), pady=(0, 7), sticky="ew")
+
+        self.dot_lbl = ctk.CTkLabel(self, text="", font=ctk.CTkFont(size=10), width=14)
+        self.dot_lbl.grid(row=0, column=2, rowspan=2, padx=(0, 8))
+
+        for widget in (self, self.indicator, self.title_lbl, self.sub_lbl, self.dot_lbl):
+            widget.bind("<Button-1>", self._handle_click)
+            widget.bind("<Enter>", self._handle_enter)
+            widget.bind("<Leave>", self._handle_leave)
+
+    def _handle_click(self, _event=None) -> None:
+        if self._enabled:
+            self._command()
+
+    def _handle_enter(self, _event=None) -> None:
+        if not self._enabled:
+            return
+        self._hovered = True
+        self._refresh_visuals()
+
+    def _handle_leave(self, _event=None) -> None:
+        self._hovered = False
+        self._refresh_visuals()
+
+    def set_enabled(self, enabled: bool) -> None:
+        self._enabled = enabled
+        self.configure(cursor="hand2" if enabled else "arrow")
+
+    def apply_state(self, theme: ThemePalette, selected: bool, accent_color: str) -> None:
+        self._theme = theme
+        self._selected = selected
+        self._accent_color = accent_color
+        self._refresh_visuals()
+
+    def _refresh_visuals(self) -> None:
+        t = self._theme
+        if self._selected:
+            self.configure(fg_color=t.bg_selected, border_color=t.border_strong)
+            self.indicator.configure(fg_color=self._accent_color)
+            self.title_lbl.configure(text_color=t.text_primary)
+            self.sub_lbl.configure(text_color=t.text_secondary)
+            self.dot_lbl.configure(text="●", text_color=self._accent_color)
+        elif self._hovered:
+            self.configure(fg_color=t.bg_hover, border_color=t.border)
+            self.indicator.configure(fg_color=t.border_strong)
+            self.title_lbl.configure(text_color=t.text_primary)
+            self.sub_lbl.configure(text_color=t.text_muted)
+            self.dot_lbl.configure(text="")
+        else:
+            self.configure(fg_color="transparent", border_color=t.bg_sidebar)
+            self.indicator.configure(fg_color="transparent")
+            self.title_lbl.configure(text_color=t.text_secondary)
+            self.sub_lbl.configure(text_color=t.text_muted)
+            self.dot_lbl.configure(text="")
+
+
+class SparklineCanvas(tk.Canvas):
+    """Clean, understated live throughput area sparkline."""
+
+    def __init__(self, parent, height: int = 82, **kwargs) -> None:
         super().__init__(parent, height=height, highlightthickness=0, bd=0, **kwargs)
         self._values: List[float] = [0.0] * 45
-        self._line_color = "#38BDF8"
-        self._fill_color = "#122B3B"
-        self._grid_color = "#1E2433"
-        self._bg_color = "#0D1017"
-        self._text_color = "#64748B"
+        self._line_color = "#5B9BFF"
+        self._fill_color = "#18273F"
+        self._grid_color = "#20242D"
+        self._bg_color = "#121419"
+        self._text_color = "#717C8E"
         self.bind("<Configure>", lambda _e: self.redraw())
 
     def set_style(self, bg: str, line: str, fill: str, grid: str, text: str) -> None:
@@ -107,20 +201,19 @@ class SparklineCanvas(tk.Canvas):
         self.delete("all")
         w = max(self.winfo_width(), 120)
         h = max(self.winfo_height(), 60)
-        pad_top = 10
+        pad_top = 14
         pad_bottom = 8
         plot_h = max(10, h - pad_top - pad_bottom)
 
-        # Horizontal subtle guide lines
         for frac in (0.25, 0.5, 0.75, 1.0):
             y = pad_top + plot_h * frac
-            self.create_line(0, y, w, y, fill=self._grid_color, width=1)
+            self.create_line(0, y, w, y, fill=self._grid_color, width=1, dash=(2, 4))
 
         vals = self._values
         if len(vals) < 2:
             return
         max_val = max(max(vals), 5.0)
-        scale_top = max_val * 1.15
+        scale_top = max_val * 1.18
 
         step_x = w / float(len(vals) - 1)
         pts: List[float] = []
@@ -134,12 +227,10 @@ class SparklineCanvas(tk.Canvas):
         self.create_polygon(poly, fill=self._fill_color, outline="")
         self.create_line(pts, fill=self._line_color, width=2, smooth=True)
 
-        # Scale label in top-right
-        scale_txt = f"scale {format_mbps(scale_top)}"
         self.create_text(
-            w - 6,
+            w - 8,
             4,
-            text=scale_txt,
+            text=f"max {format_mbps(scale_top)}",
             anchor="ne",
             fill=self._text_color,
             font=("Consolas", 8),
@@ -147,11 +238,11 @@ class SparklineCanvas(tk.Canvas):
 
 
 class SignalFlowCanvas(tk.Canvas):
-    """Animated live dual-link routing visualizer."""
+    """Restrained Ubiquiti/Tailscale-style live connection topology visualizer."""
 
-    def __init__(self, parent, height: int = 114, **kwargs) -> None:
+    def __init__(self, parent, height: int = 110, **kwargs) -> None:
         super().__init__(parent, height=height, highlightthickness=0, bd=0, **kwargs)
-        self._theme: ThemePalette = get_theme("obsidian_amber")
+        self._theme: ThemePalette = get_theme("graphite")
         self._mode: str = MODE_DEFAULT
         self._eth_up: bool = False
         self._wifi_up: bool = False
@@ -159,6 +250,7 @@ class SignalFlowCanvas(tk.Canvas):
         self._wifi_speed: str = "0 Mbps"
         self._total_speed: str = "0 Mbps"
         self._phase: float = 0.0
+        self._gaming_active_link: Optional[str] = None
         self.bind("<Configure>", lambda _e: self.redraw())
 
     def update_data(
@@ -185,8 +277,8 @@ class SignalFlowCanvas(tk.Canvas):
         self.configure(bg=theme.bg_card)
         self.redraw()
 
-    def _draw_pill(self, x1: float, y1: float, x2: float, y2: float, fill: str, outline: str, width: int = 2) -> None:
-        r = min((y2 - y1) / 2.0, 12.0)
+    def _draw_pill(self, x1: float, y1: float, x2: float, y2: float, fill: str, outline: str, width: float = 1.2) -> None:
+        r = min((y2 - y1) / 2.0, 10.0)
         pts = [
             x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r,
             x2, y2 - r, x2, y2, x2 - r, y2, x1 + r, y2,
@@ -196,11 +288,10 @@ class SignalFlowCanvas(tk.Canvas):
 
     def _draw_pulse(self, p0, p1, p2, color: str, offset: float) -> None:
         t = (self._phase + offset) % 1.0
-        # Quadratic bezier interpolation
         mt = 1.0 - t
         x = mt * mt * p0[0] + 2 * mt * t * p1[0] + t * t * p2[0]
         y = mt * mt * p0[1] + 2 * mt * t * p1[1] + t * t * p2[1]
-        self.create_oval(x - 4, y - 4, x + 4, y + 4, fill=color, outline="")
+        self.create_oval(x - 3.2, y - 3.2, x + 3.2, y + 3.2, fill=color, outline="")
 
     def redraw(self) -> None:
         self.delete("all")
@@ -215,21 +306,19 @@ class SignalFlowCanvas(tk.Canvas):
         elif self._mode == MODE_WIFI:
             eth_active = False
         elif self._mode == MODE_GAMING:
-            active_g = getattr(self, "_gaming_active_link", None)
-            if active_g == "ethernet":
+            if self._gaming_active_link == "ethernet":
                 wifi_active = False
-            elif active_g == "wifi":
+            elif self._gaming_active_link == "wifi":
                 eth_active = False
 
-        left_x1, left_x2 = 16, 178
+        left_x1, left_x2 = 14, 178
         eth_y = h * 0.28
         wifi_y = h * 0.72
-        hub_x = w * 0.52
+        hub_x = w * 0.51
         hub_y = h * 0.50
-        out_x1, out_x2 = w - 182, w - 16
+        hub_half_w = 78
+        out_x1, out_x2 = w - 186, w - 14
 
-        # Paths from Ethernet & Wi-Fi to Hub
-        hub_half_w = 74
         e_p0, e_p1, e_p2 = (left_x2, eth_y), ((left_x2 + hub_x) * 0.54, eth_y), (hub_x - hub_half_w, hub_y)
         w_p0, w_p1, w_p2 = (left_x2, wifi_y), ((left_x2 + hub_x) * 0.54, wifi_y), (hub_x - hub_half_w, hub_y)
 
@@ -237,18 +326,17 @@ class SignalFlowCanvas(tk.Canvas):
             e_p0[0], e_p0[1], e_p1[0], e_p1[1], e_p2[0], e_p2[1],
             smooth=True,
             fill=t.eth_color if eth_active else t.border,
-            width=3 if eth_active else 1.5,
-            dash=() if eth_active else (4, 4),
+            width=2.2 if eth_active else 1.2,
+            dash=() if eth_active else (3, 4),
         )
         self.create_line(
             w_p0[0], w_p0[1], w_p1[0], w_p1[1], w_p2[0], w_p2[1],
             smooth=True,
             fill=t.wifi_color if wifi_active else t.border,
-            width=3 if wifi_active else 1.5,
-            dash=() if wifi_active else (4, 4),
+            width=2.2 if wifi_active else 1.2,
+            dash=() if wifi_active else (3, 4),
         )
 
-        # Outbound path from Hub to Internet
         out_active = eth_active or wifi_active
         out_color = (
             t.combined_color
@@ -258,11 +346,10 @@ class SignalFlowCanvas(tk.Canvas):
         self.create_line(
             hub_x + hub_half_w, hub_y, out_x1, hub_y,
             fill=out_color if out_active else t.border,
-            width=3 if out_active else 1.5,
-            dash=() if out_active else (4, 4),
+            width=2.2 if out_active else 1.2,
+            dash=() if out_active else (3, 4),
         )
 
-        # Animated signal dots along active links
         if eth_active:
             self._draw_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.0)
             self._draw_pulse(e_p0, e_p1, e_p2, t.eth_color, 0.5)
@@ -273,71 +360,71 @@ class SignalFlowCanvas(tk.Canvas):
             for off in (0.0, 0.5):
                 frac = (self._phase + off) % 1.0
                 px = (hub_x + hub_half_w) + (out_x1 - (hub_x + hub_half_w)) * frac
-                self.create_oval(px - 4, hub_y - 4, px + 4, hub_y + 4, fill=out_color, outline="")
+                self.create_oval(px - 3.2, hub_y - 3.2, px + 3.2, hub_y + 3.2, fill=out_color, outline="")
 
         # Left node: Ethernet
         self._draw_pill(
             left_x1, eth_y - 19, left_x2, eth_y + 19,
             fill=t.bg_well,
-            outline=t.eth_color if eth_active else t.border,
-            width=2 if eth_active else 1,
+            outline=t.border_strong if eth_active else t.border,
+            width=1.4 if eth_active else 1.0,
         )
-        self.create_oval(left_x1 + 12, eth_y - 4, left_x1 + 20, eth_y + 4, fill=t.eth_color if self._eth_up else t.text_muted, outline="")
-        self.create_text(left_x1 + 28, eth_y - 6, text="ETHERNET", anchor="w", fill=t.text_primary, font=("Segoe UI Semibold", 9))
-        self.create_text(left_x1 + 28, eth_y + 8, text=f"↓ {self._eth_speed}", anchor="w", fill=t.text_muted, font=("Consolas", 8))
+        self.create_oval(left_x1 + 12, eth_y - 3.5, left_x1 + 19, eth_y + 3.5, fill=t.eth_color if self._eth_up else t.text_muted, outline="")
+        self.create_text(left_x1 + 27, eth_y - 6, text="Ethernet", anchor="w", fill=t.text_primary if eth_active else t.text_secondary, font=("Segoe UI Semibold", 9))
+        self.create_text(left_x1 + 27, eth_y + 8, text=f"↓ {self._eth_speed}", anchor="w", fill=t.text_muted, font=("Consolas", 8))
 
         # Left node: Wi-Fi
         self._draw_pill(
             left_x1, wifi_y - 19, left_x2, wifi_y + 19,
             fill=t.bg_well,
-            outline=t.wifi_color if wifi_active else t.border,
-            width=2 if wifi_active else 1,
+            outline=t.border_strong if wifi_active else t.border,
+            width=1.4 if wifi_active else 1.0,
         )
-        self.create_oval(left_x1 + 12, wifi_y - 4, left_x1 + 20, wifi_y + 4, fill=t.wifi_color if self._wifi_up else t.text_muted, outline="")
-        self.create_text(left_x1 + 28, wifi_y - 6, text="WI-FI / LTE", anchor="w", fill=t.text_primary, font=("Segoe UI Semibold", 9))
-        self.create_text(left_x1 + 28, wifi_y + 8, text=f"↓ {self._wifi_speed}", anchor="w", fill=t.text_muted, font=("Consolas", 8))
+        self.create_oval(left_x1 + 12, wifi_y - 3.5, left_x1 + 19, wifi_y + 3.5, fill=t.wifi_color if self._wifi_up else t.text_muted, outline="")
+        self.create_text(left_x1 + 27, wifi_y - 6, text="Wi-Fi / LTE", anchor="w", fill=t.text_primary if wifi_active else t.text_secondary, font=("Segoe UI Semibold", 9))
+        self.create_text(left_x1 + 27, wifi_y + 8, text=f"↓ {self._wifi_speed}", anchor="w", fill=t.text_muted, font=("Consolas", 8))
 
-        # Center Hub: Route Engine
+        # Center Hub
         hub_label = {
-            MODE_ETHERNET: "DIRECT ETH",
-            MODE_WIFI: "DIRECT WI-FI",
-            MODE_COMBINED: "LOAD BALANCE",
-            MODE_GAMING: "GAMING STABLE",
-            MODE_DEFAULT: "OS DEFAULT",
-        }.get(self._mode, "ROUTER")
+            MODE_ETHERNET: "Direct Ethernet",
+            MODE_WIFI: "Direct Wi-Fi",
+            MODE_COMBINED: "Load Balancer",
+            MODE_GAMING: "Gaming Stability",
+            MODE_DEFAULT: "Windows Default",
+        }.get(self._mode, "Router")
         self._draw_pill(
-            hub_x - hub_half_w, hub_y - 25, hub_x + hub_half_w, hub_y + 25,
-            fill=t.bg_well,
+            hub_x - hub_half_w, hub_y - 24, hub_x + hub_half_w, hub_y + 24,
+            fill=t.bg_selected if out_active else t.bg_well,
             outline=out_color if out_active else t.border_strong,
-            width=2,
+            width=1.5,
         )
-        self.create_text(hub_x, hub_y - 6, text=hub_label, fill=out_color if out_active else t.text_secondary, font=("Segoe UI Bold", 9))
+        self.create_text(hub_x, hub_y - 6, text=hub_label, fill=t.text_primary, font=("Segoe UI Semibold", 9))
         self.create_text(
             hub_x,
             hub_y + 9,
-            text="PROXY ACTIVE" if self._mode == MODE_COMBINED else "KERNEL ROUTE",
+            text="Local Proxy Active" if self._mode == MODE_COMBINED else "Direct OS Route",
             fill=t.text_muted,
-            font=("Consolas", 7),
+            font=("Segoe UI", 8),
         )
 
-        # Right node: Internet Output
+        # Right node: Aggregate output
         self._draw_pill(
             out_x1, hub_y - 22, out_x2, hub_y + 22,
             fill=t.bg_well,
-            outline=out_color if out_active else t.border,
-            width=2 if out_active else 1,
+            outline=t.border_strong if out_active else t.border,
+            width=1.4 if out_active else 1.0,
         )
-        self.create_text((out_x1 + out_x2) / 2, hub_y - 7, text="TOTAL THROUGHPUT", fill=t.text_muted, font=("Segoe UI Semibold", 7))
+        self.create_text((out_x1 + out_x2) / 2, hub_y - 8, text="Active Throughput", fill=t.text_muted, font=("Segoe UI", 8))
         self.create_text((out_x1 + out_x2) / 2, hub_y + 8, text=f"↓ {self._total_speed}", fill=t.text_primary, font=("Consolas", 11, "bold"))
 
 
 class SplitBarCanvas(tk.Canvas):
-    """Visual split proportion bar for Ethernet vs Wi-Fi weight."""
+    """Clean proportional bar for Ethernet vs Wi-Fi traffic split."""
 
-    def __init__(self, parent, height: int = 24, **kwargs) -> None:
+    def __init__(self, parent, height: int = 12, **kwargs) -> None:
         super().__init__(parent, height=height, highlightthickness=0, bd=0, **kwargs)
         self._eth_pct = 50
-        self._theme = get_theme("obsidian_amber")
+        self._theme = get_theme("graphite")
         self.bind("<Configure>", lambda _e: self.redraw())
 
     def set_data(self, eth_pct: int, theme: ThemePalette) -> None:
@@ -349,7 +436,7 @@ class SplitBarCanvas(tk.Canvas):
     def redraw(self) -> None:
         self.delete("all")
         w = max(self.winfo_width(), 120)
-        h = max(self.winfo_height(), 20)
+        h = max(self.winfo_height(), 10)
         split_x = w * (self._eth_pct / 100.0)
         t = self._theme
         if self._eth_pct > 0:
@@ -361,7 +448,7 @@ class SplitBarCanvas(tk.Canvas):
 
 
 class NetSwitcherApp(ctk.CTk):
-    """Main bespoke Windows desktop console for NetSwitcher."""
+    """Refined Windows desktop application for NetSwitcher."""
 
     def __init__(self, controller: NetSwitcherController) -> None:
         super().__init__()
@@ -372,6 +459,7 @@ class NetSwitcherApp(ctk.CTk):
         self._busy = False
         self._active_tab = "overview"
         self._anim_phase = 0.0
+        self._logo_image: Optional[ctk.CTkImage] = None
 
         self.controller._on_log = self._enqueue_log
         self.controller._on_state_change = self._mark_dirty
@@ -379,10 +467,10 @@ class NetSwitcherApp(ctk.CTk):
         ctk.set_appearance_mode(self.theme.appearance)
 
         self.title("NetSwitcher")
-        self.geometry("1080x790")
-        self.minsize(960, 720)
+        self.geometry("1080x780")
+        self.minsize(960, 710)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
-        self._apply_window_icon()
+        self._load_brand_assets()
 
         self._build_ui()
         self._apply_theme_colors()
@@ -390,7 +478,7 @@ class NetSwitcherApp(ctk.CTk):
         threading.Thread(target=self._initial_start, daemon=True).start()
         self.after(120, self._poll_updates)
 
-    def _apply_window_icon(self) -> None:
+    def _load_brand_assets(self) -> None:
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
         ico_path = base / "assets" / "NetSwitcher.ico"
         if ico_path.exists():
@@ -398,6 +486,15 @@ class NetSwitcherApp(ctk.CTk):
                 self.iconbitmap(str(ico_path))
             except Exception:
                 pass
+
+        for candidate in (base / "assets" / "logo.png", base / "docs" / "images" / "logo.png"):
+            if candidate.exists():
+                try:
+                    pil_img = Image.open(candidate).convert("RGBA")
+                    self._logo_image = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(28, 28))
+                    break
+                except Exception:
+                    pass
 
     def _enqueue_log(self, line: str) -> None:
         self._log_queue.put(line)
@@ -408,7 +505,7 @@ class NetSwitcherApp(ctk.CTk):
     def _initial_start(self) -> None:
         try:
             self.controller.start_background_services()
-            self.controller.log("NetSwitcher console online. Select a routing mode on the left.")
+            self.controller.log("NetSwitcher ready. Select a routing mode in the sidebar.")
         except Exception as exc:
             self.controller.log(f"Adapter discovery failed: {exc}")
         self._mark_dirty()
@@ -418,88 +515,95 @@ class NetSwitcherApp(ctk.CTk):
     # ------------------------------------------------------------------
     def _build_ui(self) -> None:
         self.grid_columnconfigure(0, weight=0)
-        self.grid_columnconfigure(1, weight=1)
+        self.grid_columnconfigure(1, weight=0)
+        self.grid_columnconfigure(2, weight=1)
         self.grid_rowconfigure(0, weight=1)
 
         # ==================== LEFT SIDEBAR ====================
-        self.sidebar = ctk.CTkFrame(self, width=236, corner_radius=0, border_width=0)
+        self.sidebar = ctk.CTkFrame(self, width=248, corner_radius=0, border_width=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_propagate(False)
         self.sidebar.grid_columnconfigure(0, weight=1)
         self.sidebar.grid_rowconfigure(9, weight=1)
 
-        # Brand Header
+        # Crisp 1px vertical sidebar divider
+        self.sidebar_divider = ctk.CTkFrame(self, width=1, corner_radius=0, border_width=0)
+        self.sidebar_divider.grid(row=0, column=1, sticky="ns")
+
+        # Brand Header with embedded logo
         brand = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        brand.grid(row=0, column=0, padx=18, pady=(20, 14), sticky="ew")
+        brand.grid(row=0, column=0, padx=16, pady=(18, 16), sticky="ew")
+
+        if self._logo_image is not None:
+            ctk.CTkLabel(brand, text="", image=self._logo_image).pack(side="left", padx=(0, 10))
+
+        brand_text = ctk.CTkFrame(brand, fg_color="transparent")
+        brand_text.pack(side="left", fill="x")
         self.brand_title = ctk.CTkLabel(
-            brand,
-            text="NETSWITCHER",
-            font=ctk.CTkFont(family="Segoe UI", size=18, weight="bold"),
+            brand_text,
+            text="NetSwitcher",
+            font=ctk.CTkFont(family="Segoe UI", size=16, weight="bold"),
         )
         self.brand_title.pack(anchor="w")
         self.brand_sub = ctk.CTkLabel(
-            brand,
-            text="DUAL-LINK CONSOLE",
-            font=ctk.CTkFont(family="Consolas", size=10),
+            brand_text,
+            text="Dual-Link Manager",
+            font=ctk.CTkFont(family="Segoe UI", size=10),
         )
-        self.brand_sub.pack(anchor="w", pady=(1, 0))
+        self.brand_sub.pack(anchor="w")
 
-        # Section: Quick Mode Switcher
+        # Section: Routing Mode
         self.lbl_sec_mode = ctk.CTkLabel(
             self.sidebar,
             text="ROUTING MODE",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
-        self.lbl_sec_mode.grid(row=1, column=0, padx=18, pady=(6, 6), sticky="w")
+        self.lbl_sec_mode.grid(row=1, column=0, padx=18, pady=(4, 6), sticky="w")
 
-        self.mode_buttons: Dict[str, ctk.CTkButton] = {}
+        self.mode_rows: Dict[str, ModeOptionRow] = {}
         mode_defs = [
-            (MODE_GAMING, "Gaming Stability (Auto)\nAuto-picks steadier, low-lag link"),
-            (MODE_ETHERNET, "Ethernet Only\nCable only • full native speed"),
-            (MODE_WIFI, "Wi-Fi / LTE Only\nWireless or mobile hotspot"),
-            (MODE_COMBINED, "Combined Links\nShare apps across both links"),
+            (MODE_GAMING, "Gaming Stability", "Auto-picks lowest-lag link"),
+            (MODE_ETHERNET, "Ethernet Only", "Cable only · full speed"),
+            (MODE_WIFI, "Wi-Fi / LTE Only", "Wireless or hotspot"),
+            (MODE_COMBINED, "Combined Links", "Share across both links"),
         ]
-        for idx, (m_key, m_label) in enumerate(mode_defs, start=2):
-            btn = ctk.CTkButton(
+        for idx, (m_key, m_title, m_sub) in enumerate(mode_defs, start=2):
+            row = ModeOptionRow(
                 self.sidebar,
-                text=m_label,
-                height=50,
-                corner_radius=10,
-                border_width=1,
-                anchor="w",
-                font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                title=m_title,
+                subtitle=m_sub,
                 command=lambda k=m_key: self._switch_mode_async(k),
             )
-            btn.grid(row=idx, column=0, padx=14, pady=3, sticky="ew")
-            self.mode_buttons[m_key] = btn
+            row.grid(row=idx, column=0, padx=12, pady=2, sticky="ew")
+            self.mode_rows[m_key] = row
 
         # Section: Navigation Views
         self.lbl_sec_views = ctk.CTkLabel(
             self.sidebar,
-            text="WORKSPACE",
+            text="VIEWS",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
-        self.lbl_sec_views.grid(row=6, column=0, padx=18, pady=(14, 6), sticky="w")
+        self.lbl_sec_views.grid(row=6, column=0, padx=18, pady=(16, 6), sticky="w")
 
         nav_holder = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        nav_holder.grid(row=7, column=0, padx=14, sticky="ew")
+        nav_holder.grid(row=7, column=0, padx=12, sticky="ew")
         nav_holder.grid_columnconfigure(0, weight=1)
 
         self.nav_buttons: Dict[str, ctk.CTkButton] = {}
         for row_i, (tab_key, tab_text) in enumerate(
             [
-                ("overview", "Overview & Telemetry"),
-                ("proxy", "Proxy & App Splitting"),
-                ("logs", "Activity Log"),
+                ("overview", "  Overview & Telemetry"),
+                ("proxy", "  Combined Proxy & Apps"),
+                ("logs", "  Activity Log"),
             ]
         ):
             nbtn = ctk.CTkButton(
                 nav_holder,
                 text=tab_text,
-                height=34,
-                corner_radius=8,
+                height=32,
+                corner_radius=7,
                 anchor="w",
-                font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                font=ctk.CTkFont(family="Segoe UI", size=12),
                 command=lambda tk_key=tab_key: self._select_tab(tk_key),
             )
             nbtn.grid(row=row_i, column=0, pady=2, sticky="ew")
@@ -512,7 +616,7 @@ class NetSwitcherApp(ctk.CTk):
 
         self.lbl_theme = ctk.CTkLabel(
             bottom_dock,
-            text="COLOR THEME",
+            text="APPEARANCE",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
         self.lbl_theme.grid(row=0, column=0, padx=4, pady=(0, 4), sticky="w")
@@ -522,8 +626,9 @@ class NetSwitcherApp(ctk.CTk):
             bottom_dock,
             values=[p.name for p in THEMES.values()],
             variable=self.theme_var,
-            height=32,
-            corner_radius=8,
+            height=30,
+            corner_radius=7,
+            font=ctk.CTkFont(family="Segoe UI", size=12),
             command=self._on_theme_changed,
         )
         self.theme_menu.grid(row=1, column=0, pady=(0, 10), sticky="ew")
@@ -531,8 +636,8 @@ class NetSwitcherApp(ctk.CTk):
         self.reset_btn = ctk.CTkButton(
             bottom_dock,
             text="Reset Windows Defaults",
-            height=34,
-            corner_radius=8,
+            height=32,
+            corner_radius=7,
             border_width=1,
             font=ctk.CTkFont(family="Segoe UI", size=12),
             command=lambda: self._switch_mode_async(MODE_DEFAULT),
@@ -541,29 +646,29 @@ class NetSwitcherApp(ctk.CTk):
 
         self.reset_help_lbl = ctk.CTkLabel(
             bottom_dock,
-            text="Undoes all changes & lets Windows choose automatically.",
+            text="Restores automatic Windows network & proxy settings.",
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=196,
+            wraplength=214,
             justify="left",
             anchor="w",
         )
-        self.reset_help_lbl.grid(row=3, column=0, padx=2, pady=(4, 0), sticky="w")
+        self.reset_help_lbl.grid(row=3, column=0, padx=2, pady=(5, 0), sticky="w")
 
         # ==================== MAIN WORKSPACE ====================
         self.main_area = ctk.CTkFrame(self, corner_radius=0, border_width=0)
-        self.main_area.grid(row=0, column=1, sticky="nsew")
+        self.main_area.grid(row=0, column=2, sticky="nsew")
         self.main_area.grid_columnconfigure(0, weight=1)
-        self.main_area.grid_rowconfigure(1, weight=1)
+        self.main_area.grid_rowconfigure(2, weight=1)
 
-        # Top Bar
+        # Top Bar + crisp hairline divider
         self.topbar = ctk.CTkFrame(self.main_area, height=58, corner_radius=0, border_width=0)
-        self.topbar.grid(row=0, column=0, padx=22, pady=(16, 8), sticky="ew")
+        self.topbar.grid(row=0, column=0, padx=24, pady=(14, 10), sticky="ew")
         self.topbar.grid_columnconfigure(1, weight=1)
 
         self.view_title_lbl = ctk.CTkLabel(
             self.topbar,
-            text="Overview & Live Telemetry",
-            font=ctk.CTkFont(family="Segoe UI", size=20, weight="bold"),
+            text="Overview & Telemetry",
+            font=ctk.CTkFont(family="Segoe UI", size=18, weight="bold"),
         )
         self.view_title_lbl.grid(row=0, column=0, sticky="w")
 
@@ -572,11 +677,11 @@ class NetSwitcherApp(ctk.CTk):
 
         self.priv_badge = ctk.CTkLabel(
             top_right,
-            text="ADMIN",
+            text="● Administrator",
             corner_radius=6,
             padx=10,
             pady=4,
-            font=ctk.CTkFont(family="Consolas", size=10, weight="bold"),
+            font=ctk.CTkFont(family="Segoe UI", size=11, weight="bold"),
         )
         self.priv_badge.pack(side="left", padx=(0, 8))
 
@@ -585,9 +690,10 @@ class NetSwitcherApp(ctk.CTk):
             self.relaunch_btn = ctk.CTkButton(
                 top_right,
                 text="Relaunch as Admin",
-                width=126,
+                width=128,
                 height=30,
-                corner_radius=8,
+                corner_radius=7,
+                font=ctk.CTkFont(family="Segoe UI", size=12),
                 command=self._on_relaunch_admin,
             )
             self.relaunch_btn.pack(side="left", padx=(0, 8))
@@ -595,17 +701,21 @@ class NetSwitcherApp(ctk.CTk):
         self.refresh_btn = ctk.CTkButton(
             top_right,
             text="Refresh",
-            width=86,
+            width=82,
             height=30,
-            corner_radius=8,
+            corner_radius=7,
             border_width=1,
+            font=ctk.CTkFont(family="Segoe UI", size=12),
             command=self._on_refresh_clicked,
         )
         self.refresh_btn.pack(side="left")
 
+        self.topbar_divider = ctk.CTkFrame(self.main_area, height=1, corner_radius=0, border_width=0)
+        self.topbar_divider.grid(row=1, column=0, sticky="ew")
+
         # Tab Container
         self.content_stack = ctk.CTkFrame(self.main_area, fg_color="transparent")
-        self.content_stack.grid(row=1, column=0, padx=22, pady=(4, 18), sticky="nsew")
+        self.content_stack.grid(row=2, column=0, padx=24, pady=(16, 18), sticky="nsew")
         self.content_stack.grid_columnconfigure(0, weight=1)
         self.content_stack.grid_rowconfigure(0, weight=1)
 
@@ -624,36 +734,36 @@ class NetSwitcherApp(ctk.CTk):
         self.tab_frames["overview"] = frame
 
         # 1. Live Signal Flow Visualizer Card
-        self.flow_card = ctk.CTkFrame(frame, corner_radius=12, border_width=1)
-        self.flow_card.grid(row=0, column=0, pady=(0, 12), sticky="ew")
+        self.flow_card = ctk.CTkFrame(frame, corner_radius=10, border_width=1)
+        self.flow_card.grid(row=0, column=0, pady=(0, 14), sticky="ew")
         self.flow_card.grid_columnconfigure(0, weight=1)
 
-        self.flow_canvas = SignalFlowCanvas(self.flow_card, height=112)
+        self.flow_canvas = SignalFlowCanvas(self.flow_card, height=110)
         self.flow_canvas.grid(row=0, column=0, padx=10, pady=8, sticky="ew")
 
         # 2. Side-by-Side Telemetry Cards
         cards = ctk.CTkFrame(frame, fg_color="transparent")
-        cards.grid(row=1, column=0, pady=(0, 12), sticky="nsew")
+        cards.grid(row=1, column=0, pady=(0, 14), sticky="nsew")
         cards.grid_columnconfigure((0, 1), weight=1, uniform="nic_cards")
         cards.grid_rowconfigure(0, weight=1)
 
-        self.eth_card = self._build_nic_card(cards, "ETHERNET", "ethernet", col=0)
-        self.wifi_card = self._build_nic_card(cards, "WI-FI / LTE", "wifi", col=1)
+        self.eth_card = self._build_nic_card(cards, "Ethernet", "ethernet", col=0)
+        self.wifi_card = self._build_nic_card(cards, "Wi-Fi / LTE", "wifi", col=1)
 
         # 3. Quick Controls Strip
-        self.controls_card = ctk.CTkFrame(frame, corner_radius=12, border_width=1)
+        self.controls_card = ctk.CTkFrame(frame, corner_radius=10, border_width=1)
         self.controls_card.grid(row=2, column=0, sticky="ew")
         self.controls_card.grid_columnconfigure((0, 1), weight=1, uniform="ctrl_cols")
 
         left_ctrl = ctk.CTkFrame(self.controls_card, fg_color="transparent")
-        left_ctrl.grid(row=0, column=0, padx=(16, 10), pady=12, sticky="nsew")
+        left_ctrl.grid(row=0, column=0, padx=(16, 12), pady=12, sticky="nsew")
 
         self.lbl_method = ctk.CTkLabel(
             left_ctrl,
             text="HOW SWITCHING WORKS",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
-        self.lbl_method.pack(anchor="w", pady=(0, 4))
+        self.lbl_method.pack(anchor="w", pady=(0, 5))
 
         self.strategy_var = tk.StringVar(
             value="Fast Metric" if self.controller.config.switch_strategy == "metric" else "Strict Disable"
@@ -662,6 +772,9 @@ class NetSwitcherApp(ctk.CTk):
             left_ctrl,
             values=["Fast Metric", "Strict Disable"],
             variable=self.strategy_var,
+            height=30,
+            corner_radius=7,
+            font=ctk.CTkFont(family="Segoe UI", size=12),
             command=self._on_strategy_changed,
         )
         self.strategy_seg.pack(anchor="w")
@@ -670,26 +783,26 @@ class NetSwitcherApp(ctk.CTk):
             left_ctrl,
             text=STRATEGY_HELP_TEXT.get(self.controller.config.switch_strategy, STRATEGY_HELP_TEXT["metric"]),
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=360,
+            wraplength=345,
             justify="left",
             anchor="w",
         )
         self.strategy_help_lbl.pack(anchor="w", pady=(6, 0))
 
         right_ctrl = ctk.CTkFrame(self.controls_card, fg_color="transparent")
-        right_ctrl.grid(row=0, column=1, padx=(10, 16), pady=12, sticky="nsew")
+        right_ctrl.grid(row=0, column=1, padx=(12, 16), pady=12, sticky="nsew")
 
         self.lbl_backup = ctk.CTkLabel(
             right_ctrl,
             text="AUTOMATIC BACKUP",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
-        self.lbl_backup.pack(anchor="w", pady=(0, 4))
+        self.lbl_backup.pack(anchor="w", pady=(0, 5))
 
         self.failover_var = tk.BooleanVar(value=self.controller.config.auto_failover)
         self.failover_switch = ctk.CTkSwitch(
             right_ctrl,
-            text="Auto-switch if my active internet drops",
+            text="Auto-switch if active internet drops",
             variable=self.failover_var,
             command=self._on_failover_toggled,
             font=ctk.CTkFont(family="Segoe UI", size=12),
@@ -698,77 +811,86 @@ class NetSwitcherApp(ctk.CTk):
 
         self.failover_help_lbl = ctk.CTkLabel(
             right_ctrl,
-            text="Watches both connections in the background. If your main internet goes down, it automatically switches to your backup.",
+            text="Watches both connections in the background and switches to your backup if your main internet stops responding.",
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=360,
+            wraplength=345,
             justify="left",
             anchor="w",
         )
         self.failover_help_lbl.pack(anchor="w", pady=(6, 0))
 
+        self.controls_divider = ctk.CTkFrame(self.controls_card, height=1, corner_radius=0, border_width=0)
+        self.controls_divider.grid(row=1, column=0, columnspan=2, padx=16, sticky="ew")
+
         self.mode_hint_lbl = ctk.CTkLabel(
             self.controls_card,
-            text="Direct OS routing — zero overhead, full native hardware speed.",
+            text="Direct Windows routing is active for full native hardware speed.",
             font=ctk.CTkFont(family="Segoe UI", size=11),
             anchor="w",
         )
-        self.mode_hint_lbl.grid(row=1, column=0, columnspan=2, padx=16, pady=(0, 10), sticky="ew")
+        self.mode_hint_lbl.grid(row=2, column=0, columnspan=2, padx=16, pady=(8, 10), sticky="ew")
 
     def _build_nic_card(self, parent: ctk.CTkFrame, title: str, key: str, col: int) -> Dict[str, object]:
-        card = ctk.CTkFrame(parent, corner_radius=12, border_width=1)
-        padx = (0, 6) if col == 0 else (6, 0)
+        card = ctk.CTkFrame(parent, corner_radius=10, border_width=1)
+        padx = (0, 7) if col == 0 else (7, 0)
         card.grid(row=0, column=col, padx=padx, sticky="nsew")
         card.grid_columnconfigure(0, weight=1)
         card.grid_rowconfigure(3, weight=1)
 
-        # Header row: accent bar + title + status pill
         head = ctk.CTkFrame(card, fg_color="transparent")
-        head.grid(row=0, column=0, padx=16, pady=(14, 6), sticky="ew")
+        head.grid(row=0, column=0, padx=16, pady=(14, 8), sticky="ew")
         head.grid_columnconfigure(1, weight=1)
 
-        accent_dot = ctk.CTkLabel(head, text="●", font=ctk.CTkFont(size=14))
-        accent_dot.grid(row=0, column=0, padx=(0, 6))
+        accent_dot = ctk.CTkLabel(head, text="●", font=ctk.CTkFont(size=12))
+        accent_dot.grid(row=0, column=0, padx=(0, 7))
 
         title_lbl = ctk.CTkLabel(
             head,
             text=title,
-            font=ctk.CTkFont(family="Segoe UI", size=13, weight="bold"),
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
         )
         title_lbl.grid(row=0, column=1, sticky="w")
 
         status_pill = ctk.CTkLabel(
             head,
-            text="CHECKING",
+            text="Checking",
             corner_radius=6,
             padx=9,
-            pady=2,
-            font=ctk.CTkFont(family="Consolas", size=10, weight="bold"),
+            pady=3,
+            font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
         status_pill.grid(row=0, column=2, sticky="e")
 
-        # Adapter picker
         var = tk.StringVar(value="(None)")
         dropdown = ctk.CTkOptionMenu(
             card,
             values=["(None)"],
             variable=var,
             height=30,
-            corner_radius=8,
+            corner_radius=7,
+            font=ctk.CTkFont(family="Segoe UI", size=12),
             command=lambda _v, k=key: self._on_adapter_selected(k),
         )
-        dropdown.grid(row=1, column=0, padx=16, pady=(2, 10), sticky="ew")
+        dropdown.grid(row=1, column=0, padx=16, pady=(0, 12), sticky="ew")
 
-        # Big Speed Readout Row
+        # Speed Readout Row
         speed_row = ctk.CTkFrame(card, fg_color="transparent")
-        speed_row.grid(row=2, column=0, padx=16, pady=(0, 6), sticky="ew")
-        speed_row.grid_columnconfigure(1, weight=1)
+        speed_row.grid(row=2, column=0, padx=16, pady=(0, 8), sticky="ew")
+        speed_row.grid_columnconfigure(2, weight=1)
+
+        arrow_lbl = ctk.CTkLabel(
+            speed_row,
+            text="↓",
+            font=ctk.CTkFont(family="Segoe UI", size=20, weight="bold"),
+        )
+        arrow_lbl.grid(row=0, column=0, padx=(0, 5), sticky="w")
 
         down_lbl = ctk.CTkLabel(
             speed_row,
-            text="↓ 0.00 Mbps",
+            text="0.00 Mbps",
             font=ctk.CTkFont(family="Consolas", size=22, weight="bold"),
         )
-        down_lbl.grid(row=0, column=0, sticky="w")
+        down_lbl.grid(row=0, column=1, sticky="w")
 
         up_peak_lbl = ctk.CTkLabel(
             speed_row,
@@ -776,15 +898,15 @@ class NetSwitcherApp(ctk.CTk):
             font=ctk.CTkFont(family="Consolas", size=10),
             justify="right",
         )
-        up_peak_lbl.grid(row=0, column=1, sticky="e")
+        up_peak_lbl.grid(row=0, column=2, sticky="e")
 
         # Live Sparkline
         spark_box = ctk.CTkFrame(card, corner_radius=8, border_width=1)
-        spark_box.grid(row=3, column=0, padx=16, pady=(2, 10), sticky="nsew")
+        spark_box.grid(row=3, column=0, padx=16, pady=(2, 12), sticky="nsew")
         spark_box.grid_columnconfigure(0, weight=1)
         spark_box.grid_rowconfigure(0, weight=1)
 
-        spark = SparklineCanvas(spark_box, height=78)
+        spark = SparklineCanvas(spark_box, height=82)
         spark.grid(row=0, column=0, padx=4, pady=4, sticky="nsew")
 
         # Metadata Footer
@@ -817,6 +939,7 @@ class NetSwitcherApp(ctk.CTk):
             "status_pill": status_pill,
             "var": var,
             "dropdown": dropdown,
+            "arrow_lbl": arrow_lbl,
             "down_lbl": down_lbl,
             "up_peak_lbl": up_peak_lbl,
             "spark_box": spark_box,
@@ -833,34 +956,34 @@ class NetSwitcherApp(ctk.CTk):
         frame.grid_rowconfigure(0, weight=1)
         self.tab_frames["proxy"] = frame
 
-        # Left Card: Load-Balancing Configuration
-        self.proxy_cfg_card = ctk.CTkFrame(frame, corner_radius=12, border_width=1)
-        self.proxy_cfg_card.grid(row=0, column=0, padx=(0, 8), sticky="nsew")
+        # Left Card
+        self.proxy_cfg_card = ctk.CTkFrame(frame, corner_radius=10, border_width=1)
+        self.proxy_cfg_card.grid(row=0, column=0, padx=(0, 7), sticky="nsew")
         self.proxy_cfg_card.grid_columnconfigure(0, weight=1)
 
         self.lbl_p_cfg = ctk.CTkLabel(
             self.proxy_cfg_card,
-            text="COMBINED MODE SETTINGS",
-            font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+            text="Combined Mode Settings",
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
         )
         self.lbl_p_cfg.grid(row=0, column=0, padx=18, pady=(16, 2), sticky="w")
 
         self.lbl_p_intro = ctk.CTkLabel(
             self.proxy_cfg_card,
             text="Controls how Combined Mode shares your internet traffic between Ethernet and Wi-Fi.",
-            font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=350,
+            font=ctk.CTkFont(family="Segoe UI", size=11),
+            wraplength=340,
             justify="left",
             anchor="w",
         )
-        self.lbl_p_intro.grid(row=1, column=0, padx=18, pady=(0, 12), sticky="w")
+        self.lbl_p_intro.grid(row=1, column=0, padx=18, pady=(0, 16), sticky="w")
 
         self.lbl_policy = ctk.CTkLabel(
             self.proxy_cfg_card,
             text="How should websites & connections be divided?",
             font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
         )
-        self.lbl_policy.grid(row=2, column=0, padx=18, pady=(2, 4), sticky="w")
+        self.lbl_policy.grid(row=2, column=0, padx=18, pady=(0, 6), sticky="w")
 
         self.policy_var = tk.StringVar(
             value=POLICY_KEY_TO_DISPLAY.get(
@@ -871,8 +994,9 @@ class NetSwitcherApp(ctk.CTk):
             self.proxy_cfg_card,
             values=list(POLICY_DISPLAY_TO_KEY.keys()),
             variable=self.policy_var,
-            height=34,
-            corner_radius=8,
+            height=32,
+            corner_radius=7,
+            font=ctk.CTkFont(family="Segoe UI", size=12),
             command=self._on_policy_changed,
         )
         self.policy_menu.grid(row=3, column=0, padx=18, pady=(0, 6), sticky="ew")
@@ -881,20 +1005,20 @@ class NetSwitcherApp(ctk.CTk):
             self.proxy_cfg_card,
             text=POLICY_HELP_TEXT.get(self.controller.config.balance_policy, POLICY_HELP_TEXT["sticky_host"]),
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=350,
+            wraplength=340,
             justify="left",
             anchor="w",
         )
-        self.policy_help_lbl.grid(row=4, column=0, padx=18, pady=(0, 14), sticky="w")
+        self.policy_help_lbl.grid(row=4, column=0, padx=18, pady=(0, 18), sticky="w")
 
         self.weight_lbl = ctk.CTkLabel(
             self.proxy_cfg_card,
             text=self._weight_text(self.controller.config.ethernet_weight),
             font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
         )
-        self.weight_lbl.grid(row=5, column=0, padx=18, pady=(2, 6), sticky="w")
+        self.weight_lbl.grid(row=5, column=0, padx=18, pady=(0, 6), sticky="w")
 
-        self.split_bar = SplitBarCanvas(self.proxy_cfg_card, height=18)
+        self.split_bar = SplitBarCanvas(self.proxy_cfg_card, height=12)
         self.split_bar.grid(row=6, column=0, padx=18, pady=(0, 8), sticky="ew")
 
         self.weight_slider = ctk.CTkSlider(
@@ -911,11 +1035,11 @@ class NetSwitcherApp(ctk.CTk):
             self.proxy_cfg_card,
             text="Slide toward whichever connection is faster or has more data allowance.",
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=350,
+            wraplength=340,
             justify="left",
             anchor="w",
         )
-        self.weight_help_lbl.grid(row=8, column=0, padx=18, pady=(0, 16), sticky="w")
+        self.weight_help_lbl.grid(row=8, column=0, padx=18, pady=(0, 18), sticky="w")
 
         self.sys_proxy_var = tk.BooleanVar(value=self.controller.config.apply_system_proxy)
         self.sys_proxy_switch = ctk.CTkSwitch(
@@ -925,24 +1049,24 @@ class NetSwitcherApp(ctk.CTk):
             command=self._on_sys_proxy_toggled,
             font=ctk.CTkFont(family="Segoe UI", size=12),
         )
-        self.sys_proxy_switch.grid(row=9, column=0, padx=18, pady=(4, 4), sticky="w")
+        self.sys_proxy_switch.grid(row=9, column=0, padx=18, pady=(2, 4), sticky="w")
 
         self.proxy_explain_lbl = ctk.CTkLabel(
             self.proxy_cfg_card,
             text=(
-                "Turns on the Windows System Proxy for Chrome, Edge, and Windows apps while Combined Mode is active. "
-                "Automatically restores your original Windows settings when you switch modes or close NetSwitcher."
+                "Applies the local proxy to Chrome, Edge, and Windows apps while Combined Mode is active. "
+                "Restores your original Windows proxy settings automatically when you switch away or close the app."
             ),
             font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=350,
+            wraplength=340,
             justify="left",
             anchor="w",
         )
         self.proxy_explain_lbl.grid(row=10, column=0, padx=18, pady=(2, 16), sticky="w")
 
-        # Right Card: Proxy Endpoints + Live Proxy Counters
-        self.proxy_ep_card = ctk.CTkFrame(frame, corner_radius=12, border_width=1)
-        self.proxy_ep_card.grid(row=0, column=1, padx=(8, 0), sticky="nsew")
+        # Right Card
+        self.proxy_ep_card = ctk.CTkFrame(frame, corner_radius=10, border_width=1)
+        self.proxy_ep_card.grid(row=0, column=1, padx=(7, 0), sticky="nsew")
         self.proxy_ep_card.grid_columnconfigure(0, weight=1)
 
         ep_head = ctk.CTkFrame(self.proxy_ep_card, fg_color="transparent")
@@ -951,40 +1075,40 @@ class NetSwitcherApp(ctk.CTk):
 
         self.lbl_p_ep = ctk.CTkLabel(
             ep_head,
-            text="APP ROUTING ADDRESSES (OPTIONAL)",
-            font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+            text="App Routing Addresses",
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
         )
         self.lbl_p_ep.grid(row=0, column=0, sticky="w")
 
         self.proxy_status_pill = ctk.CTkLabel(
             ep_head,
-            text="STOPPED",
+            text="Stopped",
             corner_radius=6,
             padx=9,
-            pady=2,
-            font=ctk.CTkFont(family="Consolas", size=10, weight="bold"),
+            pady=3,
+            font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
         self.proxy_status_pill.grid(row=0, column=1, sticky="e")
 
         self.lbl_ep_intro = ctk.CTkLabel(
             self.proxy_ep_card,
-            text="Paste an address below into any app's Proxy setting to control exactly which connection that app uses:",
-            font=ctk.CTkFont(family="Segoe UI", size=10),
-            wraplength=350,
+            text="Optional: paste an address into any app's Proxy settings to choose which connection that app uses.",
+            font=ctk.CTkFont(family="Segoe UI", size=11),
+            wraplength=340,
             justify="left",
             anchor="w",
         )
-        self.lbl_ep_intro.grid(row=1, column=0, padx=18, pady=(0, 8), sticky="w")
+        self.lbl_ep_intro.grid(row=1, column=0, padx=18, pady=(0, 12), sticky="w")
 
         self.endpoint_rows: List[Dict[str, object]] = []
         ep_defs = [
             ("http", "Shared Web (HTTP/S)", "Spreads websites & downloads across both links"),
-            ("socks", "Shared Apps (SOCKS5)", "For download managers & apps that support SOCKS5"),
-            ("eth_pin", "Lock App -> Ethernet", "Forces a specific app to use only your cable"),
-            ("wifi_pin", "Lock App -> Wi-Fi / LTE", "Forces a specific app onto Wi-Fi (keeps cable free)"),
+            ("socks", "Shared Apps (SOCKS5)", "For download managers & apps supporting SOCKS5"),
+            ("eth_pin", "Lock App → Ethernet", "Forces a specific app to use only your cable"),
+            ("wifi_pin", "Lock App → Wi-Fi / LTE", "Forces a specific app onto Wi-Fi (keeps cable free)"),
         ]
         for idx, (ekey, ename, edesc) in enumerate(ep_defs, start=2):
-            box = ctk.CTkFrame(self.proxy_ep_card, corner_radius=9, border_width=1)
+            box = ctk.CTkFrame(self.proxy_ep_card, corner_radius=8, border_width=1)
             box.grid(row=idx, column=0, padx=18, pady=5, sticky="ew")
             box.grid_columnconfigure(0, weight=1)
 
@@ -999,16 +1123,18 @@ class NetSwitcherApp(ctk.CTk):
             addr_lbl = ctk.CTkLabel(
                 box,
                 text="127.0.0.1:—",
-                font=ctk.CTkFont(family="Consolas", size=11, weight="bold"),
+                font=ctk.CTkFont(family="Consolas", size=11),
             )
             addr_lbl.grid(row=0, column=1, padx=(4, 8), pady=(8, 0), sticky="e")
 
             copy_btn = ctk.CTkButton(
                 box,
                 text="Copy",
-                width=54,
-                height=26,
+                width=52,
+                height=25,
                 corner_radius=6,
+                border_width=1,
+                font=ctk.CTkFont(family="Segoe UI", size=11),
                 command=lambda k=ekey: self._copy_endpoint(k),
             )
             copy_btn.grid(row=0, column=2, padx=(0, 10), pady=(8, 0), sticky="e")
@@ -1033,13 +1159,13 @@ class NetSwitcherApp(ctk.CTk):
                 }
             )
 
-        self.proxy_stats_box = ctk.CTkFrame(self.proxy_ep_card, corner_radius=9)
-        self.proxy_stats_box.grid(row=6, column=0, padx=18, pady=(10, 16), sticky="ew")
+        self.proxy_stats_box = ctk.CTkFrame(self.proxy_ep_card, corner_radius=8)
+        self.proxy_stats_box.grid(row=6, column=0, padx=18, pady=(12, 16), sticky="ew")
         self.proxy_stats_box.grid_columnconfigure(0, weight=1)
 
         self.proxy_stats_lbl = ctk.CTkLabel(
             self.proxy_stats_box,
-            text="Proxy traffic counters:\nEthernet: 0 active • 0 total • ↑ 0 B / ↓ 0 B\nWi-Fi:    0 active • 0 total • ↑ 0 B / ↓ 0 B",
+            text="Proxy Traffic Counters\nEthernet:  0 active ·    0 total · ↑ 0 B / ↓ 0 B\nWi-Fi:     0 active ·    0 total · ↑ 0 B / ↓ 0 B",
             font=ctk.CTkFont(family="Consolas", size=10),
             justify="left",
             anchor="w",
@@ -1053,36 +1179,37 @@ class NetSwitcherApp(ctk.CTk):
         frame.grid_rowconfigure(0, weight=1)
         self.tab_frames["logs"] = frame
 
-        self.log_card = ctk.CTkFrame(frame, corner_radius=12, border_width=1)
+        self.log_card = ctk.CTkFrame(frame, corner_radius=10, border_width=1)
         self.log_card.grid(row=0, column=0, sticky="nsew")
         self.log_card.grid_columnconfigure(0, weight=1)
         self.log_card.grid_rowconfigure(1, weight=1)
 
         lhead = ctk.CTkFrame(self.log_card, fg_color="transparent")
-        lhead.grid(row=0, column=0, padx=16, pady=(12, 6), sticky="ew")
+        lhead.grid(row=0, column=0, padx=16, pady=(14, 8), sticky="ew")
         lhead.grid_columnconfigure(0, weight=1)
 
         self.lbl_log_hdr = ctk.CTkLabel(
             lhead,
-            text="SYSTEM & ROUTING EVENTS",
-            font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+            text="System & Routing Events",
+            font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
         )
         self.lbl_log_hdr.grid(row=0, column=0, sticky="w")
 
         self.lbl_log_sub = ctk.CTkLabel(
             lhead,
-            text="A live record of every connection switch, automatic backup failover, and proxy change.",
-            font=ctk.CTkFont(family="Segoe UI", size=10),
+            text="Live record of connection switches, automatic backup failovers, and proxy changes.",
+            font=ctk.CTkFont(family="Segoe UI", size=11),
         )
         self.lbl_log_sub.grid(row=1, column=0, sticky="w", pady=(2, 0))
 
         self.clear_log_btn = ctk.CTkButton(
             lhead,
-            text="Clear Log",
-            width=84,
+            text="Clear",
+            width=72,
             height=28,
             corner_radius=6,
             border_width=1,
+            font=ctk.CTkFont(family="Segoe UI", size=11),
             command=self._clear_log,
         )
         self.clear_log_btn.grid(row=0, column=1, rowspan=2, sticky="e")
@@ -1091,9 +1218,10 @@ class NetSwitcherApp(ctk.CTk):
             self.log_card,
             font=ctk.CTkFont(family="Consolas", size=11),
             corner_radius=8,
+            border_width=1,
             state="disabled",
         )
-        self.log_box.grid(row=1, column=0, padx=14, pady=(4, 14), sticky="nsew")
+        self.log_box.grid(row=1, column=0, padx=16, pady=(4, 16), sticky="nsew")
 
     # ------------------------------------------------------------------
     # Theme Application
@@ -1103,10 +1231,13 @@ class NetSwitcherApp(ctk.CTk):
         ctk.set_appearance_mode(t.appearance)
         self.configure(fg_color=t.bg_app)
         self.sidebar.configure(fg_color=t.bg_sidebar)
+        self.sidebar_divider.configure(fg_color=t.border)
         self.main_area.configure(fg_color=t.bg_app)
         self.topbar.configure(fg_color=t.bg_app)
+        self.topbar_divider.configure(fg_color=t.border)
+        self.controls_divider.configure(fg_color=t.border)
 
-        self.brand_title.configure(text_color=t.accent)
+        self.brand_title.configure(text_color=t.text_primary)
         self.brand_sub.configure(text_color=t.text_muted)
         for lbl in (
             self.lbl_sec_mode,
@@ -1145,17 +1276,16 @@ class NetSwitcherApp(ctk.CTk):
             text_color=t.text_primary,
         )
 
-        # Privilege badge
+        # Quiet tinted privilege pill
         if self.controller.demo_mode:
-            self.priv_badge.configure(text="DEMO MODE", fg_color=t.combined_color, text_color=t.accent_fg)
+            self.priv_badge.configure(text="● Demo Mode", fg_color=t.warn_bg, text_color=t.warn_color)
         elif self.controller.has_privileges():
-            self.priv_badge.configure(text="ADMINISTRATOR", fg_color=t.ok_color, text_color="#05140A")
+            self.priv_badge.configure(text="● Administrator", fg_color=t.ok_bg, text_color=t.ok_color)
         else:
-            self.priv_badge.configure(text="LIMITED", fg_color=t.warn_color, text_color="#1A1002")
+            self.priv_badge.configure(text="● Standard User", fg_color=t.warn_bg, text_color=t.warn_color)
         if self.relaunch_btn is not None:
-            self.relaunch_btn.configure(fg_color=t.warn_color, hover_color=t.accent_hover, text_color="#1A1002")
+            self.relaunch_btn.configure(fg_color=t.accent, hover_color=t.accent_hover, text_color=t.accent_fg)
 
-        # Cards
         for card in (self.flow_card, self.controls_card, self.proxy_cfg_card, self.proxy_ep_card, self.log_card):
             card.configure(fg_color=t.bg_card, border_color=t.border)
 
@@ -1172,7 +1302,8 @@ class NetSwitcherApp(ctk.CTk):
                 button_hover_color=t.border_strong,
                 text_color=t.text_primary,
             )
-            c["down_lbl"].configure(text_color=accent)
+            c["arrow_lbl"].configure(text_color=accent)
+            c["down_lbl"].configure(text_color=t.text_primary)
             c["up_peak_lbl"].configure(text_color=t.text_muted)
             c["spark_box"].configure(fg_color=t.bg_well, border_color=t.border)
             c["spark"].set_style(t.bg_well, accent, fill, t.grid_line, t.text_muted)
@@ -1180,22 +1311,22 @@ class NetSwitcherApp(ctk.CTk):
             c["meta_left"].configure(text_color=t.text_secondary)
             c["meta_right"].configure(text_color=t.text_secondary)
 
-        # Overview controls
+        # Overview controls (clean restrained segmented control)
         self.strategy_seg.configure(
             fg_color=t.bg_well,
-            selected_color=t.accent,
-            selected_hover_color=t.accent_hover,
+            selected_color=t.bg_selected,
+            selected_hover_color=t.bg_hover,
             unselected_color=t.bg_well,
             unselected_hover_color=t.bg_hover,
             text_color=t.text_primary,
         )
         self.failover_switch.configure(progress_color=t.accent, text_color=t.text_primary)
-        self.mode_hint_lbl.configure(text_color=t.text_muted)
+        self.mode_hint_lbl.configure(text_color=t.text_secondary)
 
         # Proxy tab
-        self.lbl_p_cfg.configure(text_color=t.accent)
-        self.lbl_p_ep.configure(text_color=t.accent)
-        self.lbl_policy.configure(text_color=t.text_secondary)
+        self.lbl_p_cfg.configure(text_color=t.text_primary)
+        self.lbl_p_ep.configure(text_color=t.text_primary)
+        self.lbl_policy.configure(text_color=t.text_primary)
         self.policy_menu.configure(
             fg_color=t.bg_well,
             button_color=t.bg_hover,
@@ -1203,7 +1334,7 @@ class NetSwitcherApp(ctk.CTk):
             text_color=t.text_primary,
         )
         self.weight_lbl.configure(text_color=t.text_primary)
-        self.weight_slider.configure(progress_color=t.eth_color, button_color=t.accent, button_hover_color=t.accent_hover)
+        self.weight_slider.configure(progress_color=t.eth_color, button_color=t.text_primary, button_hover_color=t.accent)
         self.split_bar.set_data(self.controller.config.ethernet_weight, t)
         self.sys_proxy_switch.configure(progress_color=t.accent, text_color=t.text_primary)
         self.proxy_explain_lbl.configure(text_color=t.text_muted)
@@ -1215,17 +1346,22 @@ class NetSwitcherApp(ctk.CTk):
             row["name_lbl"].configure(text_color=t.text_primary)
             row["desc_lbl"].configure(text_color=t.text_muted)
             row["addr_lbl"].configure(text_color=t.accent)
-            row["copy_btn"].configure(fg_color=t.bg_hover, hover_color=t.border_strong, text_color=t.text_primary)
+            row["copy_btn"].configure(
+                fg_color=t.bg_card,
+                hover_color=t.bg_hover,
+                border_color=t.border_strong,
+                text_color=t.text_primary,
+            )
 
         # Logs tab
-        self.lbl_log_hdr.configure(text_color=t.accent)
+        self.lbl_log_hdr.configure(text_color=t.text_primary)
         self.clear_log_btn.configure(
             fg_color=t.bg_well,
             hover_color=t.bg_hover,
             border_color=t.border_strong,
             text_color=t.text_primary,
         )
-        self.log_box.configure(fg_color=t.bg_well, text_color=t.text_secondary)
+        self.log_box.configure(fg_color=t.bg_well, border_color=t.border, text_color=t.text_secondary)
 
         self._refresh_nav_styles()
         self._render_state()
@@ -1233,7 +1369,7 @@ class NetSwitcherApp(ctk.CTk):
     def _select_tab(self, tab_key: str) -> None:
         self._active_tab = tab_key
         titles = {
-            "overview": "Overview & Live Telemetry",
+            "overview": "Overview & Telemetry",
             "proxy": "Combined Proxy & App Splitting",
             "logs": "Activity Log",
         }
@@ -1245,19 +1381,29 @@ class NetSwitcherApp(ctk.CTk):
         t = self.theme
         for key, btn in self.nav_buttons.items():
             if key == self._active_tab:
-                btn.configure(fg_color=t.bg_hover, hover_color=t.bg_hover, text_color=t.accent)
+                btn.configure(
+                    fg_color=t.bg_selected,
+                    hover_color=t.bg_selected,
+                    text_color=t.text_primary,
+                    font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                )
             else:
-                btn.configure(fg_color="transparent", hover_color=t.bg_hover, text_color=t.text_secondary)
+                btn.configure(
+                    fg_color="transparent",
+                    hover_color=t.bg_hover,
+                    text_color=t.text_secondary,
+                    font=ctk.CTkFont(family="Segoe UI", size=12),
+                )
 
     # ------------------------------------------------------------------
     # Event Handlers
     # ------------------------------------------------------------------
     @staticmethod
     def _weight_text(eth_weight: int) -> str:
-        return f"Traffic Split:   Ethernet {eth_weight}%   /   Wi-Fi {100 - eth_weight}%"
+        return f"Traffic Split   ·   Ethernet {eth_weight}%   /   Wi-Fi {100 - eth_weight}%"
 
     def _on_theme_changed(self, display_name: str) -> None:
-        key = THEME_NAME_TO_KEY.get(display_name, "obsidian_amber")
+        key = THEME_NAME_TO_KEY.get(display_name, "graphite")
         self.theme = get_theme(key)
         self.controller.update_settings(theme=key)
         self._apply_theme_colors()
@@ -1352,7 +1498,7 @@ class NetSwitcherApp(ctk.CTk):
             return
 
         self._busy = True
-        self._set_mode_buttons_enabled(False)
+        self._set_mode_controls_enabled(False)
 
         def _work() -> None:
             try:
@@ -1365,10 +1511,10 @@ class NetSwitcherApp(ctk.CTk):
 
         threading.Thread(target=_work, daemon=True).start()
 
-    def _set_mode_buttons_enabled(self, enabled: bool) -> None:
-        state = "normal" if enabled else "disabled"
-        for btn in (*self.mode_buttons.values(), self.reset_btn):
-            btn.configure(state=state)
+    def _set_mode_controls_enabled(self, enabled: bool) -> None:
+        for row in self.mode_rows.values():
+            row.set_enabled(enabled)
+        self.reset_btn.configure(state="normal" if enabled else "disabled")
 
     # ------------------------------------------------------------------
     # Periodic UI Refresh & Animation
@@ -1387,7 +1533,7 @@ class NetSwitcherApp(ctk.CTk):
             self.log_box.see("end")
             self.log_box.configure(state="disabled")
 
-        self._anim_phase = (self._anim_phase + 0.035) % 1.0
+        self._anim_phase = (self._anim_phase + 0.032) % 1.0
         self._dirty_state.clear()
         self._render_state()
         self.after(200, self._poll_updates)
@@ -1395,7 +1541,7 @@ class NetSwitcherApp(ctk.CTk):
     def _render_state(self) -> None:
         t = self.theme
         if not self._busy:
-            self._set_mode_buttons_enabled(True)
+            self._set_mode_controls_enabled(True)
 
         adapters: List[AdapterInfo] = list(self.controller.adapters)
         names = [a.name for a in adapters] or ["(None)"]
@@ -1432,26 +1578,26 @@ class NetSwitcherApp(ctk.CTk):
 
             is_online = False
             if adapter is None:
-                pill.configure(text="NONE", fg_color=t.border, text_color=t.text_muted)
-                meta_left.configure(text="IP: —\nGateway: —")
-                meta_right.configure(text="Metric: —\nLink: —")
+                pill.configure(text="Not selected", fg_color=t.bg_well, text_color=t.text_muted)
+                meta_left.configure(text="IP: —\nRouter: —")
+                meta_right.configure(text="Priority: —\nMax Link: —")
             else:
                 if adapter.status.lower() == "disabled":
-                    pill.configure(text="DISABLED", fg_color=t.border_strong, text_color=t.text_muted)
+                    pill.configure(text="Disabled", fg_color=t.bg_well, text_color=t.text_muted)
                 elif h and h.last_checked > 0:
                     if h.online:
                         is_online = True
                         lat = f"{h.latency_ms:.0f} ms" if h.latency_ms is not None else "OK"
                         jit = f" ±{h.jitter_ms:.0f}" if (h.jitter_ms is not None and h.jitter_ms > 0) else ""
-                        loss_str = f" • {h.loss_pct:.0f}% loss" if h.loss_pct > 0 else ""
-                        pill.configure(text=f"ONLINE • {lat}{jit}{loss_str}", fg_color=t.ok_color, text_color="#05140A")
+                        loss_str = f" · {h.loss_pct:.0f}% loss" if h.loss_pct > 0 else ""
+                        pill.configure(text=f"● Online · {lat}{jit}{loss_str}", fg_color=t.ok_bg, text_color=t.ok_color)
                     else:
-                        pill.configure(text="OFFLINE", fg_color=t.err_color, text_color="#FFFFFF")
+                        pill.configure(text="● Offline", fg_color=t.err_bg, text_color=t.err_color)
                 elif adapter.is_up:
                     is_online = True
-                    pill.configure(text="LINK UP", fg_color=t.eth_color if key == "ethernet" else t.wifi_color, text_color="#051018")
+                    pill.configure(text="● Connected", fg_color=t.bg_selected, text_color=t.accent)
                 else:
-                    pill.configure(text=adapter.status.upper(), fg_color=t.err_color, text_color="#FFFFFF")
+                    pill.configure(text=f"● {adapter.status}", fg_color=t.err_bg, text_color=t.err_color)
 
                 if adapter.metric is None:
                     priority_txt = "—"
@@ -1472,7 +1618,7 @@ class NetSwitcherApp(ctk.CTk):
                 wifi_up = is_online
 
             if tm is not None:
-                down_lbl.configure(text=f"↓ {format_mbps(tm.down_mbps)}")
+                down_lbl.configure(text=format_mbps(tm.down_mbps))
                 up_peak_lbl.configure(text=f"↑ {format_mbps(tm.up_mbps)}\nPeak {format_mbps(tm.peak_down_mbps)}")
                 spark.set_values(tm.history_down)
 
@@ -1491,7 +1637,7 @@ class NetSwitcherApp(ctk.CTk):
             gaming_active_link=self.controller.gaming_active_link,
         )
 
-        # Sidebar Mode Buttons
+        # Sidebar Mode Rows
         mode = self.controller.current_mode
         mode_accents = {
             MODE_GAMING: t.ok_color,
@@ -1499,39 +1645,25 @@ class NetSwitcherApp(ctk.CTk):
             MODE_WIFI: t.wifi_color,
             MODE_COMBINED: t.combined_color,
         }
-        for m_key, btn in self.mode_buttons.items():
-            if mode == m_key:
-                acc = mode_accents[m_key]
-                btn.configure(
-                    fg_color=acc,
-                    hover_color=acc,
-                    border_color=acc,
-                    text_color="#080B10" if t.appearance == "dark" else "#FFFFFF",
-                )
-            else:
-                btn.configure(
-                    fg_color=t.bg_card,
-                    hover_color=t.bg_hover,
-                    border_color=t.border,
-                    text_color=t.text_primary,
-                )
+        for m_key, row in self.mode_rows.items():
+            row.apply_state(t, selected=(mode == m_key), accent_color=mode_accents[m_key])
 
         # Contextual Mode Hint
-        active_g = (self.controller.gaming_active_link or "best link").upper()
+        active_g = (self.controller.gaming_active_link or "best link").capitalize()
         hints = {
-            MODE_GAMING: f"Active Mode: Gaming Stability — auto-locked onto {active_g} (lowest lag & packet loss, direct route, warm backup ready).",
-            MODE_ETHERNET: "Active Mode: Ethernet Only — all traffic goes straight over your cable at full speed with zero slowdown.",
-            MODE_WIFI: "Active Mode: Wi-Fi / LTE Only — all traffic goes straight over your wireless or hotspot connection.",
-            MODE_COMBINED: "Active Mode: Combined Links — shares separate sites and apps across both connections (see Proxy tab to tune).",
-            MODE_DEFAULT: "Active Mode: Windows Default — Windows is automatically picking which connection to use.",
+            MODE_GAMING: f"Gaming Stability is active and locked onto {active_g} for the lowest lag and packet loss, with your backup link ready.",
+            MODE_ETHERNET: "Ethernet Only is active. All internet traffic goes straight over your cable at full speed.",
+            MODE_WIFI: "Wi-Fi / LTE Only is active. All internet traffic goes straight over your wireless or hotspot connection.",
+            MODE_COMBINED: "Combined Links is active. The local proxy shares separate sites and apps across both connections.",
+            MODE_DEFAULT: "Windows Default is active. Windows is automatically choosing your network priority.",
         }
         self.mode_hint_lbl.configure(text=hints.get(mode, ""))
 
         # Proxy Tab Endpoints & Stats
         if self.controller.proxy.is_running:
-            self.proxy_status_pill.configure(text="RUNNING", fg_color=t.ok_color, text_color="#05140A")
+            self.proxy_status_pill.configure(text="● Running", fg_color=t.ok_bg, text_color=t.ok_color)
         else:
-            self.proxy_status_pill.configure(text="STOPPED", fg_color=t.border_strong, text_color=t.text_muted)
+            self.proxy_status_pill.configure(text="Stopped", fg_color=t.bg_well, text_color=t.text_muted)
 
         for row in self.endpoint_rows:
             row["addr_lbl"].configure(text=self._get_endpoint_address(str(row["key"])))
@@ -1541,10 +1673,10 @@ class NetSwitcherApp(ctk.CTk):
         if e_st and w_st:
             self.proxy_stats_lbl.configure(
                 text=(
-                    f"Proxy Traffic Counters:\n"
-                    f"Ethernet: {e_st.active_connections:>2} active • {e_st.total_connections:>4} total • "
+                    f"Proxy Traffic Counters\n"
+                    f"Ethernet: {e_st.active_connections:>2} active · {e_st.total_connections:>4} total · "
                     f"↑ {format_bytes(e_st.bytes_sent)} / ↓ {format_bytes(e_st.bytes_recv)}\n"
-                    f"Wi-Fi:    {w_st.active_connections:>2} active • {w_st.total_connections:>4} total • "
+                    f"Wi-Fi:    {w_st.active_connections:>2} active · {w_st.total_connections:>4} total · "
                     f"↑ {format_bytes(w_st.bytes_sent)} / ↓ {format_bytes(w_st.bytes_recv)}"
                 )
             )

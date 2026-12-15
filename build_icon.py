@@ -1,4 +1,4 @@
-"""Generate a crisp Obsidian-Gold multi-resolution Windows icon (assets/NetSwitcher.ico)."""
+"""Generate refined multi-resolution Windows icon (assets/NetSwitcher.ico) and PNG logos."""
 
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -9,39 +9,37 @@ def generate_icon(output_path: Path) -> None:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
 
-    # Matte obsidian rounded square with subtle gold bezel
+    # Refined matte graphite squircle with subtle steel bezel
     draw.rounded_rectangle(
         [18, 18, size - 18, size - 18],
-        radius=112,
-        fill=(10, 11, 14, 255),
-        outline=(245, 158, 11, 255),
-        width=16,
+        radius=116,
+        fill=(20, 23, 30, 255),
+        outline=(79, 140, 255, 255),
+        width=12,
     )
-
-    # Subtle inner ring
     draw.rounded_rectangle(
-        [44, 44, size - 44, size - 44],
-        radius=90,
-        fill=(20, 24, 33, 255),
-        outline=(35, 41, 56, 255),
-        width=6,
+        [40, 40, size - 40, size - 40],
+        radius=94,
+        fill=(25, 28, 34, 255),
+        outline=(44, 50, 62, 255),
+        width=4,
     )
 
-    # Top path (Ethernet - Electric Sky)
-    sky = (56, 189, 248, 255)
-    draw.line([(104, 166), (214, 166), (274, 256), (392, 256)], fill=sky, width=30, joint="curve")
-    draw.ellipse([78, 140, 130, 192], fill=sky)
+    # Top path (Ethernet - Refined Cobalt)
+    cobalt = (91, 155, 255, 255)
+    draw.line([(106, 168), (214, 168), (274, 256), (390, 256)], fill=cobalt, width=28, joint="curve")
+    draw.ellipse([82, 144, 130, 192], fill=cobalt)
 
-    # Bottom path (Wi-Fi / LTE - Warm Coral)
-    coral = (251, 113, 133, 255)
-    draw.line([(104, 346), (214, 346), (274, 256), (392, 256)], fill=coral, width=30, joint="curve")
-    draw.ellipse([78, 320, 130, 372], fill=coral)
+    # Bottom path (Wi-Fi / LTE - Calm Teal)
+    teal = (56, 189, 176, 255)
+    draw.line([(106, 344), (214, 344), (274, 256), (390, 256)], fill=teal, width=28, joint="curve")
+    draw.ellipse([82, 320, 130, 368], fill=teal)
 
-    # Combined output node + arrow (Amber Gold)
-    gold = (245, 158, 11, 255)
-    draw.line([(274, 256), (382, 256)], fill=gold, width=34)
-    draw.polygon([(364, 202), (440, 256), (364, 310)], fill=gold)
-    draw.ellipse([244, 226, 304, 286], fill=(248, 250, 252, 255), outline=gold, width=11)
+    # Combined output arrow (Crisp White/Silver)
+    silver = (241, 245, 249, 255)
+    draw.line([(274, 256), (378, 256)], fill=silver, width=30)
+    draw.polygon([(362, 206), (434, 256), (362, 306)], fill=silver)
+    draw.ellipse([246, 228, 302, 284], fill=(20, 23, 30, 255), outline=silver, width=10)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     img.save(
@@ -49,10 +47,16 @@ def generate_icon(output_path: Path) -> None:
         format="ICO",
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
-    png_path = output_path.parent.parent / "docs" / "images" / "logo.png"
-    png_path.parent.mkdir(parents=True, exist_ok=True)
-    img.resize((256, 256), Image.Resampling.LANCZOS).save(png_path, format="PNG")
-    print(f"Generated icon at {output_path} and logo PNG at {png_path}")
+
+    logo_256 = img.resize((256, 256), Image.Resampling.LANCZOS)
+    asset_png = output_path.parent / "logo.png"
+    logo_256.save(asset_png, format="PNG")
+
+    docs_png = output_path.parent.parent / "docs" / "images" / "logo.png"
+    docs_png.parent.mkdir(parents=True, exist_ok=True)
+    logo_256.save(docs_png, format="PNG")
+
+    print(f"Generated {output_path}, {asset_png}, and {docs_png}")
 
 
 if __name__ == "__main__":
