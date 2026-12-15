@@ -49,7 +49,10 @@ def generate_icon(output_path: Path) -> None:
         format="ICO",
         sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)],
     )
-    print(f"Generated icon at {output_path}")
+    png_path = output_path.parent.parent / "docs" / "images" / "logo.png"
+    png_path.parent.mkdir(parents=True, exist_ok=True)
+    img.resize((256, 256), Image.Resampling.LANCZOS).save(png_path, format="PNG")
+    print(f"Generated icon at {output_path} and logo PNG at {png_path}")
 
 
 if __name__ == "__main__":
