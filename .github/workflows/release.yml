@@ -1,0 +1,62 @@
+name: Test & Build Windows Release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test-and-build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run automated tests
+        run: pytest -v
+
+      - name: Build NetSwitcher.exe
+        shell: pwsh
+        run: .\build_exe.ps1
+
+      - name: Upload NetSwitcher.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetSwitcher-Windows-EXE
+          path: dist/NetSwitcher.exe
+          if-no-files-found: error
+
+      - name: Publish GitHub Release on version tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $notes = @"
+          ## NetSwitcher $tag (Windows 10 / 11)
+
+          ### Quick Start (No Python Needed)
+          1. Download **`NetSwitcher.exe`** below.
+          2. Double-click to open (if Windows SmartScreen appears, click **More info -> Run anyway**, then click **Yes** on the Admin prompt).
+          3. Choose **Gaming Stability (Auto)**, **Ethernet Only**, **Wi-Fi / LTE Only**, or **Combined Links**.
+          4. Optional: Right-click the taskbar icon while running and choose **Pin to taskbar**.
+          "@
+          gh release create $tag dist/NetSwitcher.exe --title "NetSwitcher $tag" --notes $notes --latest

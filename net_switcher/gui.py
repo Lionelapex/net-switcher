@@ -229,8 +229,9 @@ class SignalFlowCanvas(tk.Canvas):
         out_x1, out_x2 = w - 182, w - 16
 
         # Paths from Ethernet & Wi-Fi to Hub
-        e_p0, e_p1, e_p2 = (left_x2, eth_y), ((left_x2 + hub_x) * 0.54, eth_y), (hub_x - 56, hub_y)
-        w_p0, w_p1, w_p2 = (left_x2, wifi_y), ((left_x2 + hub_x) * 0.54, wifi_y), (hub_x - 56, hub_y)
+        hub_half_w = 74
+        e_p0, e_p1, e_p2 = (left_x2, eth_y), ((left_x2 + hub_x) * 0.54, eth_y), (hub_x - hub_half_w, hub_y)
+        w_p0, w_p1, w_p2 = (left_x2, wifi_y), ((left_x2 + hub_x) * 0.54, wifi_y), (hub_x - hub_half_w, hub_y)
 
         self.create_line(
             e_p0[0], e_p0[1], e_p1[0], e_p1[1], e_p2[0], e_p2[1],
@@ -255,7 +256,7 @@ class SignalFlowCanvas(tk.Canvas):
             else (t.eth_color if eth_active and not wifi_active else (t.wifi_color if wifi_active and not eth_active else t.accent))
         )
         self.create_line(
-            hub_x + 56, hub_y, out_x1, hub_y,
+            hub_x + hub_half_w, hub_y, out_x1, hub_y,
             fill=out_color if out_active else t.border,
             width=3 if out_active else 1.5,
             dash=() if out_active else (4, 4),
@@ -271,7 +272,7 @@ class SignalFlowCanvas(tk.Canvas):
         if out_active:
             for off in (0.0, 0.5):
                 frac = (self._phase + off) % 1.0
-                px = (hub_x + 56) + (out_x1 - (hub_x + 56)) * frac
+                px = (hub_x + hub_half_w) + (out_x1 - (hub_x + hub_half_w)) * frac
                 self.create_oval(px - 4, hub_y - 4, px + 4, hub_y + 4, fill=out_color, outline="")
 
         # Left node: Ethernet
@@ -305,7 +306,7 @@ class SignalFlowCanvas(tk.Canvas):
             MODE_DEFAULT: "OS DEFAULT",
         }.get(self._mode, "ROUTER")
         self._draw_pill(
-            hub_x - 56, hub_y - 24, hub_x + 56, hub_y + 24,
+            hub_x - hub_half_w, hub_y - 25, hub_x + hub_half_w, hub_y + 25,
             fill=t.bg_well,
             outline=out_color if out_active else t.border_strong,
             width=2,
@@ -977,34 +978,49 @@ class NetSwitcherApp(ctk.CTk):
 
         self.endpoint_rows: List[Dict[str, object]] = []
         ep_defs = [
-            ("http", "Shared Web Proxy (HTTP/HTTPS)", "Spreads websites & downloads across both links"),
-            ("socks", "Shared App Proxy (SOCKS5)", "For download managers & apps that support SOCKS5"),
-            ("eth_pin", "Lock App -> Ethernet Only", "Forces a specific app to use only your cable"),
-            ("wifi_pin", "Lock App -> Wi-Fi / LTE Only", "Forces a specific app onto Wi-Fi (keeps cable free)"),
+            ("http", "Shared Web (HTTP/S)", "Spreads websites & downloads across both links"),
+            ("socks", "Shared Apps (SOCKS5)", "For download managers & apps that support SOCKS5"),
+            ("eth_pin", "Lock App -> Ethernet", "Forces a specific app to use only your cable"),
+            ("wifi_pin", "Lock App -> Wi-Fi / LTE", "Forces a specific app onto Wi-Fi (keeps cable free)"),
         ]
         for idx, (ekey, ename, edesc) in enumerate(ep_defs, start=2):
             box = ctk.CTkFrame(self.proxy_ep_card, corner_radius=9, border_width=1)
             box.grid(row=idx, column=0, padx=18, pady=5, sticky="ew")
             box.grid_columnconfigure(0, weight=1)
 
-            lbl_n = ctk.CTkLabel(box, text=ename, font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"))
-            lbl_n.grid(row=0, column=0, padx=12, pady=(8, 0), sticky="w")
+            lbl_n = ctk.CTkLabel(
+                box,
+                text=ename,
+                font=ctk.CTkFont(family="Segoe UI", size=12, weight="bold"),
+                anchor="w",
+            )
+            lbl_n.grid(row=0, column=0, padx=(12, 6), pady=(8, 0), sticky="w")
 
-            lbl_d = ctk.CTkLabel(box, text=edesc, font=ctk.CTkFont(family="Segoe UI", size=10))
-            lbl_d.grid(row=1, column=0, padx=12, pady=(0, 8), sticky="w")
-
-            addr_lbl = ctk.CTkLabel(box, text="127.0.0.1:—", font=ctk.CTkFont(family="Consolas", size=11, weight="bold"))
-            addr_lbl.grid(row=0, column=1, rowspan=2, padx=(6, 8))
+            addr_lbl = ctk.CTkLabel(
+                box,
+                text="127.0.0.1:—",
+                font=ctk.CTkFont(family="Consolas", size=11, weight="bold"),
+            )
+            addr_lbl.grid(row=0, column=1, padx=(4, 8), pady=(8, 0), sticky="e")
 
             copy_btn = ctk.CTkButton(
                 box,
                 text="Copy",
-                width=58,
-                height=28,
+                width=54,
+                height=26,
                 corner_radius=6,
                 command=lambda k=ekey: self._copy_endpoint(k),
             )
-            copy_btn.grid(row=0, column=2, rowspan=2, padx=(0, 10))
+            copy_btn.grid(row=0, column=2, padx=(0, 10), pady=(8, 0), sticky="e")
+
+            lbl_d = ctk.CTkLabel(
+                box,
+                text=edesc,
+                font=ctk.CTkFont(family="Segoe UI", size=10),
+                anchor="w",
+                justify="left",
+            )
+            lbl_d.grid(row=1, column=0, columnspan=3, padx=12, pady=(2, 8), sticky="ew")
 
             self.endpoint_rows.append(
                 {
