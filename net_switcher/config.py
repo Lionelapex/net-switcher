@@ -80,6 +80,7 @@ class AppConfig:
     cycle_day: int = 1
     rules: str = ""
     profiles: dict = field(default_factory=dict)
+    app_whitelist: list = field(default_factory=list)
     minimize_to_tray: bool = False
 
     def validate(self):
@@ -100,6 +101,8 @@ class AppConfig:
         if not all(x == 0 or 0.1 <= x <= 100000 for x in (self.ethernet_mbps, self.wifi_mbps)):
             raise ValueError("Proxy limits must be zero or between 0.1 and 100000 Mbps.")
         parse_rules(self.rules)
+        if not isinstance(self.app_whitelist, list) or not all(isinstance(x, str) and x.strip() for x in self.app_whitelist):
+            raise ValueError("Invalid app whitelist entries.")
         for name, profile in self.profiles.items():
             if name not in PROFILES or not isinstance(profile, dict) or set(profile) != set(PROFILES[name]):
                 raise ValueError("Invalid profile.")

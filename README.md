@@ -24,9 +24,9 @@ Monitor Ethernet and Wi-Fi, switch IPv4 priority, or share new proxy connections
 
 ## What Is NetSwitcher and How Does It Work?
 
-NetSwitcher starts in monitoring mode. Prefer Ethernet or Prefer Wi-Fi keeps a backup available under Fast Metric. Gaming Stability compares recent TCP connection times, jitter and failed checks. Combined Links distributes new connections from proxy-aware apps. Profiles, automatic return, app and website rules, per-link proxy speed limits, data allowances, diagnostic checks, history and tray controls are available in the desktop window.
+NetSwitcher starts in monitoring mode. Prefer Ethernet or Prefer Wi-Fi keeps a backup available under Fast Metric. Gaming Stability compares recent TCP connection times, jitter and failed checks. Combined Links distributes new connections from proxy-aware apps. **App Data Manager** lets you see which Windows programs are actively using your internet, pause individual background apps via Windows Firewall, or turn on **Focus Mode** so only your whitelisted apps (such as your online game and voice chat) stay connected while everything else is paused. Profiles, automatic return, app and website rules, per-link proxy speed limits, data allowances, diagnostic checks, history and tray controls are available in the desktop window.
 
-Use **Emergency restore** to undo a session. Closing the window also restores saved settings. After an interrupted session, reopen the app as administrator to retry recovery. [See the full guide for limitations and operating details](docs/NetSwitcher-2.md).
+Use **Emergency restore** or **Restore all apps** to undo a session and unblock any paused apps right away. Closing the window also restores saved settings and resumes paused apps automatically. After an interrupted session, reopen the app as administrator to retry recovery. [See the full guide for limitations and operating details](docs/NetSwitcher-2.md).
 
 ---
 
@@ -53,6 +53,12 @@ Select **Gaming Stability** for quality-based switching. For a preferred line wi
 ### Overview and Live Telemetry
 
 ![Overview in demo mode](docs/images/v2-overview.png)
+
+### App Data Manager and Game Focus Whitelist
+
+See which Windows programs are consuming data, pause individual background apps in one click, save a permanent whitelist of apps to keep online, and toggle **Focus Mode** to pause every non-whitelisted app while gaming or streaming.
+
+![App Data Manager in demo mode](docs/images/app-data-manager.png)
 
 ### Profiles and Automatic Return
 
@@ -112,6 +118,7 @@ net-switcher/
 │       └── modes-guide.png
 ├── net_switcher/
 │   ├── adapters.py                      # Windows adapter discovery, priority switching, and system proxy
+│   ├── app_control.py                   # Active app scanner, Windows Firewall pause/resume, and Focus Whitelist
 │   ├── config.py                        # Saved user preferences (stored in AppData for the .exe)
 │   ├── controller.py                    # Mode switching, Gaming Stability, and auto-failover logic
 │   ├── gui.py                           # Desktop user interface and live visual charts
@@ -125,6 +132,7 @@ net-switcher/
 │   ├── telemetry.py                     # Native Windows live Mbps speed reader
 │   └── themes.py                        # Four built-in color themes
 ├── tests/
+│   ├── test_app_control.py              # App Data Manager, Focus Mode, whitelist, and safety tests
 │   ├── test_features.py                 # Policy, usage, recovery and loopback checks
 │   ├── test_netswitcher_reliability.py  # Regression cases
 │   └── test_net_switcher.py             # Automated unit and proxy integration tests

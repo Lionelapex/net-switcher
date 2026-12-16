@@ -684,6 +684,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
         for row_i, (tab_key, tab_text) in enumerate(
             [
                 ("overview", "  Overview & Telemetry"),
+                ("apps", "  App Data Manager"),
                 ("proxy", "  Combined Proxy & Apps"),
                 ("profiles", "  Profiles & Startup"),
                 ("traffic", "  Usage & App Rules"),
@@ -694,7 +695,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
             nbtn = ctk.CTkButton(
                 nav_holder,
                 text=tab_text,
-                height=29,
+                height=27,
                 corner_radius=7,
                 anchor="w",
                 font=ctk.CTkFont(family="Segoe UI", size=12),
@@ -1473,6 +1474,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
         self._render_panels()
         titles = {
             "overview": "Overview & Telemetry",
+            "apps": "App Data Manager",
             "proxy": "Combined Proxy & Apps",
             "profiles": "Profiles & Startup",
             "traffic": "Usage & App Rules",

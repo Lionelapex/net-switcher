@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import queue
 import threading
 import tkinter as tk
@@ -104,6 +105,9 @@ class Panels:
         }
         for widget, role in self._styled:
             widget.configure(**colors[role])
+        if hasattr(self, "_apps_render_sig"):
+            self._apps_render_sig = None
+            self._render_apps_list()
 
     def _build_panels(self):
         cfg = self.controller.config
@@ -197,6 +201,74 @@ class Panels:
             "Restore the original adapter state, IPv4 priorities and proxy saved by this version. Recovery is retried after an interrupted session.")
         self.restore_status = self._text(recovery, "Checking recovery status…")
         self._button(self._line(recovery), "Restore network settings", lambda: self._switch_mode_async("default"), True, 203)
+
+        # App Data Manager & Focus Whitelist tab
+        apps_page = self._make_page("apps")
+        self._apps_render_sig = None
+        self._apps_loaded_once = False
+        self._apps_row_widgets = []
+
+        focus_box = self._section(
+            apps_page,
+            "Game Focus and App Data Control",
+            "See which Windows apps are currently using your internet. Pause background apps one by one, "
+            "or turn on Focus Mode so only your whitelisted apps stay connected while you game or stream.",
+        )
+        self.focus_mode_var = self._switch(
+            focus_box,
+            "Focus Mode: Pause internet for all non-whitelisted apps",
+            self.controller.app_control.focus_mode,
+            self._toggle_focus_mode,
+        )
+        row = self._line(focus_box)
+        self._button(row, "Scan active apps", self._scan_apps_async, True, 146)
+        self._button(row, "Add app to whitelist...", self._add_whitelist_app, False, 174)
+        self._button(row, "Restore all apps", self._restore_all_apps_async, False, 144)
+        self.apps_summary_lbl = self._text(
+            focus_box,
+            "Click Scan active apps to see which programs are currently using your network.",
+        )
+
+        list_box = self._section(
+            apps_page,
+            "Active Windows Applications",
+            "Check Keep On to add an app to your permanent whitelist. Click Pause to block that app's internet right away, "
+            "or Resume to bring it back. Core Windows services and NetSwitcher itself are protected and cannot be paused.",
+        )
+        filter_row = self._line(list_box)
+        self.app_search_var = tk.StringVar(value="")
+        self.app_search_var.trace_add("write", lambda *_: self._render_apps_list(force=True))
+        search_entry = ctk.CTkEntry(
+            filter_row,
+            textvariable=self.app_search_var,
+            placeholder_text="Search apps by name...",
+            width=260,
+            height=31,
+            font=ctk.CTkFont("Segoe UI", 12),
+        )
+        search_entry.pack(side="left", padx=(0, 12))
+        self._styled.append((search_entry, "entry"))
+
+        self.app_filter_var = tk.StringVar(value="All apps")
+        filter_menu = ctk.CTkOptionMenu(
+            filter_row,
+            variable=self.app_filter_var,
+            values=["All apps", "Whitelisted", "Paused"],
+            width=142,
+            height=31,
+            dynamic_resizing=False,
+            font=ctk.CTkFont("Segoe UI", 12),
+            command=lambda _v: self._render_apps_list(force=True),
+        )
+        filter_menu.pack(side="left")
+        self._styled.append((filter_menu, "menu"))
+
+        self.apps_list_holder = ctk.CTkFrame(list_box, fg_color="transparent")
+        self.apps_list_holder.pack(fill="x", pady=(10, 4))
+        self._text(
+            list_box,
+            "Safety guarantee: clicking Restore all apps, Emergency restore, or closing NetSwitcher automatically unblocks every paused app.",
+        )
 
     def _load_profile(self, name=None, original=False):
         name = name or self.profile_name.get()
@@ -310,6 +382,221 @@ class Panels:
             self.quality_text.configure(text="\n".join(rows))
             self.restore_status.configure(text=c.recovery.error or (
                 "A restore record is available." if c.recovery.data else "No pending changes saved by this version."))
+        if self._active_tab == "apps":
+            if not self._apps_loaded_once and not self._busy:
+                self._apps_loaded_once = True
+                self._scan_apps_async()
+            self._render_apps_list()
+
+    @staticmethod
+    def _format_rate(kbps: float) -> str:
+        if kbps >= 1024.0:
+            return f"{kbps / 1024.0:.1f} MB/s"
+        if kbps >= 1.0:
+            return f"{kbps:.0f} KB/s"
+        return "Idle"
+
+    def _scan_apps_async(self):
+        self.apps_summary_lbl.configure(text="Scanning active Windows apps...")
+        self._job(lambda: self.controller.refresh_apps(), lambda _res: self._render_apps_list(force=True))
+
+    def _add_whitelist_app(self):
+        path = filedialog.askopenfilename(
+            title="Choose an application to keep online (Whitelist)",
+            filetypes=[("Windows application", "*.exe")],
+        )
+        if not path:
+            return
+        self._job(
+            lambda: self.controller.toggle_app_whitelist(path, True),
+            lambda _res: self._render_apps_list(force=True),
+        )
+
+    def _toggle_whitelist_app(self, exe_path: str, desired: bool):
+        self._job(
+            lambda: self.controller.toggle_app_whitelist(exe_path, desired),
+            lambda _res: self._render_apps_list(force=True),
+        )
+
+    def _toggle_pause_app(self, exe_path: str, desired_paused: bool):
+        if not self._allow_switch():
+            return
+        self._job(
+            lambda: self.controller.set_app_paused(exe_path, desired_paused),
+            lambda _res: self._render_apps_list(force=True),
+        )
+
+    def _toggle_focus_mode(self):
+        desired = bool(self.focus_mode_var.get())
+        if not self._allow_switch():
+            self.focus_mode_var.set(self.controller.app_control.focus_mode)
+            return
+        if desired and not self.controller.config.app_whitelist:
+            if not messagebox.askyesno(
+                "No whitelisted apps yet",
+                "Your whitelist is currently empty, so Focus Mode will pause every detected background app.\n\n"
+                "Continue anyway? (You can click Keep On next to your game or Restore all apps anytime.)",
+                parent=self,
+            ):
+                self.focus_mode_var.set(False)
+                return
+        self._job(
+            lambda: self.controller.set_focus_mode(desired),
+            lambda _res: self._render_apps_list(force=True),
+        )
+
+    def _restore_all_apps_async(self):
+        if not self._allow_switch():
+            return
+        self._job(
+            lambda: self.controller.restore_all_apps(),
+            lambda _res: self._render_apps_list(force=True),
+        )
+
+    def _render_apps_list(self, force: bool = False):
+        if not hasattr(self, "apps_list_holder"):
+            return
+        apps = self.controller.get_apps_snapshot()
+        focus_on = self.controller.app_control.focus_mode
+        if self.focus_mode_var.get() != focus_on:
+            self.focus_mode_var.set(focus_on)
+
+        total_apps = len(apps)
+        wl_count = sum(1 for a in apps if a.whitelisted)
+        paused_count = sum(1 for a in apps if a.paused)
+        focus_txt = "Focus Mode ON" if focus_on else "Focus Mode OFF"
+        summary = f"{focus_txt}   ·   {total_apps} apps shown   ·   {wl_count} whitelisted   ·   {paused_count} paused"
+        self.apps_summary_lbl.configure(text=summary)
+
+        query = self.app_search_var.get().strip().casefold()
+        mode_filter = self.app_filter_var.get()
+        filtered = []
+        for a in apps:
+            if query and query not in a.name.casefold() and query not in a.exe_path.casefold():
+                continue
+            if mode_filter == "Whitelisted" and not a.whitelisted:
+                continue
+            if mode_filter == "Paused" and not a.paused:
+                continue
+            filtered.append(a)
+
+        sig = (
+            self.theme.key,
+            focus_on,
+            query,
+            mode_filter,
+            tuple((a.exe_path, a.connections, round(a.rate_kbps, 1), a.paused, a.whitelisted) for a in filtered),
+        )
+        if not force and sig == self._apps_render_sig:
+            return
+        self._apps_render_sig = sig
+
+        for child in self.apps_list_holder.winfo_children():
+            child.destroy()
+
+        t = self.theme
+        if not filtered:
+            empty = ctk.CTkLabel(
+                self.apps_list_holder,
+                text="No matching apps found right now. Open a browser or game and click Scan active apps.",
+                text_color=t.text_muted,
+                font=ctk.CTkFont("Segoe UI", 12),
+                anchor="w",
+            )
+            empty.pack(fill="x", pady=12)
+            return
+
+        for app in filtered:
+            row_card = ctk.CTkFrame(
+                self.apps_list_holder,
+                corner_radius=8,
+                border_width=1,
+                fg_color=t.bg_well,
+                border_color=t.border_strong if app.paused else t.border,
+            )
+            row_card.pack(fill="x", pady=4)
+            row_card.grid_columnconfigure(0, weight=1)
+
+            left = ctk.CTkFrame(row_card, fg_color="transparent")
+            left.grid(row=0, column=0, padx=12, pady=8, sticky="ew")
+
+            title_line = f"{app.display_name}  ({app.name})"
+            ctk.CTkLabel(
+                left,
+                text=title_line,
+                text_color=t.text_primary,
+                font=ctk.CTkFont("Segoe UI", 12, weight="bold"),
+                anchor="w",
+            ).pack(anchor="w")
+
+            if app.paused:
+                detail = f"Internet paused by NetSwitcher   ·   {app.exe_path}"
+            else:
+                conn_word = "connection" if app.connections == 1 else "connections"
+                detail = f"{app.connections} active {conn_word}   ·   Activity: {self._format_rate(app.rate_kbps)}"
+            ctk.CTkLabel(
+                left,
+                text=detail,
+                text_color=t.err_color if app.paused else t.text_muted,
+                font=ctk.CTkFont("Segoe UI", 10),
+                anchor="w",
+            ).pack(anchor="w", pady=(1, 0))
+
+            right = ctk.CTkFrame(row_card, fg_color="transparent")
+            right.grid(row=0, column=1, padx=12, pady=8, sticky="e")
+
+            if app.paused:
+                chip_txt, chip_bg, chip_fg = "● Paused", t.err_bg, t.err_color
+            elif app.whitelisted:
+                chip_txt, chip_bg, chip_fg = "● Whitelisted", t.ok_bg, t.ok_color
+            else:
+                chip_txt, chip_bg, chip_fg = "● Active", t.bg_selected, t.accent
+
+            ctk.CTkLabel(
+                right,
+                text=chip_txt,
+                fg_color=chip_bg,
+                text_color=chip_fg,
+                corner_radius=6,
+                padx=8,
+                pady=3,
+                font=ctk.CTkFont("Segoe UI", 10, weight="bold"),
+            ).pack(side="left", padx=(0, 10))
+
+            wl_var = tk.BooleanVar(value=app.whitelisted)
+            ctk.CTkCheckBox(
+                right,
+                text="Keep On",
+                variable=wl_var,
+                width=78,
+                checkbox_width=18,
+                checkbox_height=18,
+                fg_color=t.accent,
+                hover_color=t.accent_hover,
+                text_color=t.text_secondary,
+                font=ctk.CTkFont("Segoe UI", 11),
+                command=lambda p=app.exe_path, v=wl_var: self._toggle_whitelist_app(p, bool(v.get())),
+            ).pack(side="left", padx=(0, 8))
+
+            can_pause = (os.sep in app.exe_path or "/" in app.exe_path)
+            btn_text = "Resume" if app.paused else "Pause"
+            btn_fg = t.ok_bg if app.paused else t.bg_card
+            btn_tc = t.ok_color if app.paused else t.text_primary
+            ctk.CTkButton(
+                right,
+                text=btn_text,
+                width=74,
+                height=28,
+                corner_radius=6,
+                border_width=1,
+                fg_color=btn_fg,
+                hover_color=t.bg_hover,
+                border_color=t.border_strong,
+                text_color=btn_tc,
+                state="normal" if can_pause else "disabled",
+                font=ctk.CTkFont("Segoe UI", 11, weight="bold"),
+                command=lambda p=app.exe_path, paused=app.paused: self._toggle_pause_app(p, not paused),
+            ).pack(side="left")
 
     def _startup_changed(self):
         try:

@@ -9,6 +9,14 @@ from datetime import datetime
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .adapters import AdapterInfo, NetworkBackend, WindowsNetworkBackend, is_admin
+from .app_control import (
+    AppControlBackend,
+    AppControlManager,
+    AppNetworkUsage,
+    MockAppControlBackend,
+    WindowsAppControlBackend,
+    normalize_app_key,
+)
 from .config import AppConfig, PROFILES, LINKS, parse_rules
 from .state import Recovery, History, capture
 from .traffic import adaptive_split
@@ -39,12 +47,15 @@ class NetSwitcherController:
         on_log: Optional[Callable[[str], None]] = None,
         on_state_change: Optional[Callable[[], None]] = None,
         probe_fn: Optional[Callable[[str], Tuple[bool, Optional[float], str]]] = None,
+        app_backend: Optional[AppControlBackend] = None,
     ) -> None:
         self.backend: NetworkBackend = backend or WindowsNetworkBackend()
         self.config: AppConfig = config or AppConfig.load()
         self.demo_mode = demo_mode
         self._on_log = on_log
         self._on_state_change = on_state_change
+        effective_app_backend = app_backend or (MockAppControlBackend() if demo_mode else WindowsAppControlBackend())
+        self.app_control = AppControlManager(effective_app_backend, demo_mode=demo_mode)
 
         self.config.validate()
         self.recovery = Recovery(self.backend, self.demo_mode)
@@ -487,6 +498,11 @@ class NetSwitcherController:
                 raise RuntimeError("NetSwitcher is closing.")
             self._guard()
             if mode == MODE_DEFAULT:
+                if self.has_privileges():
+                    try:
+                        self.app_control.restore_all()
+                    except Exception as exc:
+                        self.log(f"Note: could not clear app pause rules: {exc}")
                 self._restore()
                 return
             if not self._session and self.recovery.data:
@@ -605,6 +621,66 @@ class NetSwitcherController:
     def get_telemetry_snapshot(self):
         return self.telemetry.get_snapshot()
 
+    # ------------------------------------------------------------------
+    # App Data Manager & Focus Whitelist Control
+    # ------------------------------------------------------------------
+    def refresh_apps(self) -> List[AppNetworkUsage]:
+        apps = self.app_control.refresh(list(self.config.app_whitelist))
+        self._notify()
+        return apps
+
+    def get_apps_snapshot(self) -> List[AppNetworkUsage]:
+        return self.app_control.get_snapshot()
+
+    def toggle_app_whitelist(self, exe_path: str, whitelisted: bool) -> List[AppNetworkUsage]:
+        with self._lock:
+            target_key = normalize_app_key(exe_path)
+            current = [p for p in self.config.app_whitelist if normalize_app_key(p) != target_key]
+            if whitelisted:
+                current.append(exe_path.strip())
+            self.update_settings(app_whitelist=current)
+            if whitelisted and self.app_control.focus_mode:
+                self.app_control.resume_app(exe_path)
+            self.log(
+                f"{'Added to' if whitelisted else 'Removed from'} Focus Whitelist: {exe_path}"
+            )
+            return self.refresh_apps()
+
+    def set_app_paused(self, exe_path: str, paused: bool) -> List[AppNetworkUsage]:
+        self._guard()
+        with self._lock:
+            if paused:
+                self.app_control.pause_app(exe_path)
+                self.log(f"Paused internet access for {exe_path}.")
+            else:
+                self.app_control.resume_app(exe_path)
+                self.log(f"Resumed internet access for {exe_path}.")
+            return self.refresh_apps()
+
+    def set_focus_mode(self, enabled: bool) -> List[AppNetworkUsage]:
+        self._guard()
+        with self._lock:
+            paused_n, resumed_n = self.app_control.set_focus_mode(enabled, list(self.config.app_whitelist))
+            if enabled:
+                self.log(
+                    f"Focus Mode ON: paused {paused_n} non-whitelisted app(s)"
+                    + (f" and resumed {resumed_n} whitelisted app(s)." if resumed_n else ".")
+                )
+            else:
+                self.log(f"Focus Mode OFF: restored internet access for {resumed_n} paused app(s).")
+            return self.refresh_apps()
+
+    def restore_all_apps(self) -> List[AppNetworkUsage]:
+        if not self.has_privileges():
+            return self.app_control.get_snapshot()
+        with self._lock:
+            restored = self.app_control.restore_all()
+            if restored:
+                self.log(f"Restored internet access for {restored} paused app(s).")
+            else:
+                self.log("All apps already have normal internet access.")
+            return self.refresh_apps()
+
     def start_background_services(self):
         with self._lock:
             if self._stopping or self._ready:
@@ -628,6 +704,11 @@ class NetSwitcherController:
         self.monitor.stop()
         try:
             with self._lock:
+                if self.has_privileges():
+                    try:
+                        self.app_control.restore_all()
+                    except Exception:
+                        pass
                 if self._session or self.proxy.is_running:
                     self._restore()
         except Exception:
