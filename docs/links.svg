@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 460" fill="none" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="wire">
+      <stop stop-color="white" stop-opacity="0"/>
+      <stop offset=".3" stop-color="white" stop-opacity=".55"/>
+      <stop offset=".67" stop-color="white" stop-opacity=".9"/>
+      <stop offset=".88" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#wire)" stroke-width="1.3">
+    <path d="M0 20H90Q104 20 114 30L204 120H246Q265 120 265 140V252Q265 270 279 284L413 418Q425 430 450 430H560" opacity=".45"/>
+    <path d="M0 68H95Q112 68 126 82L180 136Q194 150 210 150H259Q280 150 280 172V250Q280 270 294 284L400 390Q414 404 430 404H560"/>
+    <path d="M0 150H125Q145 150 159 164L190 195Q205 210 223 210H265Q295 210 295 240V250Q295 267 310 282L390 362Q405 377 425 377H560" opacity=".65"/>
+    <path d="M0 220H112Q132 220 147 235L180 268Q192 280 210 280H227Q245 280 260 295L394 429Q410 445 440 445H560" opacity=".3"/>
+    <path d="M0 313H180Q197 313 210 326L312 428Q328 444 355 444H560" opacity=".22"/>
+  </g>
+  <g fill="white">
+    <circle cx="160" cy="116" r="3"/><circle cx="204" cy="120" r="2.5" opacity=".65"/>
+    <circle cx="180" cy="185" r="2.5"/><circle cx="280" cy="245" r="3.5"/>
+    <circle cx="338" cy="310" r="3"/><circle cx="355" cy="345" r="2.5"/>
+    <circle cx="220" cy="280" r="2" opacity=".7"/><circle cx="251" cy="367" r="2"/>
+  </g>
+</svg>

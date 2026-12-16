@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.45 11.45 0 0 0-3.62 22.31c.57.1.79-.24.79-.55v-2.13c-3.2.7-3.87-1.36-3.87-1.36-.52-1.32-1.27-1.68-1.27-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.76 2.68 1.25 3.33.96.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.66 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.12-3.04 0 0 .96-.31 3.15 1.17a10.9 10.9 0 0 1 5.73 0c2.18-1.48 3.14-1.17 3.14-1.17.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.4-2.69 5.36-5.24 5.65.41.36.78 1.05.78 2.12v3.16c0 .31.21.66.79.55A11.45 11.45 0 0 0 12 .8Z"/></symbol>
+  <symbol id="windows" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 1h10.2v10.2H1zm11.8 0H23v10.2H12.8zM1 12.8h10.2V23H1zm11.8 0H23V23H12.8z"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="ethernet" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M6 8h12v7h-3v2H9v-2H6zM9 8v3m3-3v3m3-3v3"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M1.5 8a16 16 0 0 1 21 0M5 12a10.6 10.6 0 0 1 14 0M8.5 16a5.5 5.5 0 0 1 7 0M11.9 19.5h.2"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-7 7M4 14v6h6M4 20l7-7"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-5 4 3 6-8"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 18h9m4 0h5M3 12h12m4 0h2"/><circle cx="8" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></symbol>
+  <symbol id="gauge" viewBox="0 0 24 24"><path d="M3.5 19a10 10 0 1 1 17 0zM12 14l5-6M5 13h1m12 0h1M8 8l-1-1m5-2v1"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M1 12h5l3.5-9L15 21l3-9h5"/></symbol>
+  <symbol id="swap" viewBox="0 0 24 24"><path d="M3 7h18l-4-4M21 17H3l4 4"/></symbol>
+  <symbol id="split" viewBox="0 0 24 24"><path d="M3 12h4c5 0 4-7 10-7h4l-3-3m3 3-3 3M8 12c4 0 4 7 9 7h4l-3-3m3 3-3 3"/></symbol>
+  <symbol id="restore" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></symbol>
+  <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+</svg>
