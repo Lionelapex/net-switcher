@@ -10,7 +10,7 @@ import time
 from net_switcher.adapters import MockNetworkBackend, WindowsNetworkBackend
 from net_switcher.controller import NetSwitcherController
 from net_switcher.config import AppConfig
-from net_switcher.desktop import claim_instance
+from net_switcher.desktop import claim_instance, focus_existing_window, release_instance
 
 
 def run_cli(args: argparse.Namespace, controller: NetSwitcherController) -> int:
@@ -98,37 +98,48 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.demo and args.command != "status" and not claim_instance(args.handoff):
         if not args.startup and sys.platform == "win32":
-            import ctypes
-            ctypes.windll.user32.MessageBoxW(None, "Open the existing NetSwitcher 2 window from the system tray.", "NetSwitcher 2", 64)
+            if not focus_existing_window():
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(
+                    None,
+                    "NetSwitcher is already running in the background.\n\n"
+                    "Click the ^ arrow near your Windows clock (system tray) to open or quit it, "
+                    "or end NetSwitcher.exe in Task Manager.",
+                    "NetSwitcher 2",
+                    64,
+                )
         return 1
-    backend = MockNetworkBackend() if args.demo else WindowsNetworkBackend()
-    cfg = None
-    if args.demo:
-        cfg = AppConfig(http_proxy_port=0, socks_proxy_port=0, ethernet_pin_port=0, wifi_pin_port=0)
-        cfg.save = lambda: None
-    controller = NetSwitcherController(
-        backend=backend,
-        config=cfg,
-        demo_mode=args.demo,
-        on_log=print if args.command else None,
-    )
+    try:
+        backend = MockNetworkBackend() if args.demo else WindowsNetworkBackend()
+        cfg = None
+        if args.demo:
+            cfg = AppConfig(http_proxy_port=0, socks_proxy_port=0, ethernet_pin_port=0, wifi_pin_port=0)
+            cfg.save = lambda: None
+        controller = NetSwitcherController(
+            backend=backend,
+            config=cfg,
+            demo_mode=args.demo,
+            on_log=print if args.command else None,
+        )
 
-    if args.command:
-        return run_cli(args, controller)
+        if args.command:
+            return run_cli(args, controller)
 
-    if sys.platform == "win32":
-        try:
-            import ctypes
+        if sys.platform == "win32":
+            try:
+                import ctypes
 
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NetSwitcher.App.1")
-        except Exception:
-            pass
+                ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("NetSwitcher.App.1")
+            except Exception:
+                pass
 
-    from net_switcher.gui import NetSwitcherApp
+        from net_switcher.gui import NetSwitcherApp
 
-    app = NetSwitcherApp(controller, startup=args.startup)
-    app.mainloop()
-    return 0
+        app = NetSwitcherApp(controller, startup=args.startup)
+        app.mainloop()
+        return 0
+    finally:
+        release_instance()
 
 
 if __name__ == "__main__":

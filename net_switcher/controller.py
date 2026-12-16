@@ -704,7 +704,7 @@ class NetSwitcherController:
         self.monitor.stop()
         try:
             with self._lock:
-                if self.has_privileges():
+                if self.has_privileges() and self.app_control.has_session_blocks():
                     try:
                         self.app_control.restore_all()
                     except Exception:

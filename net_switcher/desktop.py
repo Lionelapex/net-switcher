@@ -19,6 +19,37 @@ def other_instance():
     return os.name == "nt" and bool(ctypes.windll.user32.FindWindowW(None, "NetSwitcher"))
 
 
+def focus_existing_window() -> bool:
+    """Bring an existing NetSwitcher 2 window to the foreground if one exists."""
+    if os.name != "nt":
+        return False
+    try:
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, "NetSwitcher 2")
+        if hwnd:
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+            user32.SetForegroundWindow(hwnd)
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def release_instance() -> None:
+    """Explicitly release the single-instance mutex handle on clean exit."""
+    global HOLDER
+    if os.name != "nt" or not HOLDER:
+        return
+    try:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+        kernel.CloseHandle(HOLDER)
+    except Exception:
+        pass
+    finally:
+        HOLDER = None
+
+
 def claim_instance(wait=False):
     global HOLDER
     if os.name != "nt" or HOLDER:
@@ -26,7 +57,8 @@ def claim_instance(wait=False):
     kernel = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel.CreateMutexW.restype = ctypes.c_void_p
     kernel.CloseHandle.argtypes = [ctypes.c_void_p]
-    deadline = time.monotonic() + (10 if wait else 0)
+    # Brief grace window (2.5s) handles quick close-and-relaunch while previous instance finishes cleanup.
+    deadline = time.monotonic() + (10.0 if wait else 2.5)
     while True:
         handle = kernel.CreateMutexW(None, False, "Local\\NetSwitcher.Desktop.v2")
         if not handle:

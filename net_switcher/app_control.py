@@ -560,6 +560,10 @@ class AppControlManager:
             self.focus_mode = True
             return paused_count, resumed_count
 
+    def has_session_blocks(self) -> bool:
+        with self._lock:
+            return bool(self.focus_mode or self._paused_paths)
+
     def restore_all(self) -> int:
         with self._lock:
             count = len(self.backend.list_paused_programs())
