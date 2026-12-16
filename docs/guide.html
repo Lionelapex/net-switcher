@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setup guide | NetSwitcher for Windows</title>
+  <meta name="description" content="Learn how to start NetSwitcher, configure Ethernet and Wi-Fi backup, set usage limits and restore your previous settings.">
+  <meta name="theme-color" content="#080d17">
+  <link rel="canonical" href="https://lionelapex.github.io/net-switcher/guide.html">
+  <meta property="og:title" content="Setup guide | NetSwitcher for Windows">
+  <meta property="og:description" content="Learn how to start NetSwitcher, configure Ethernet and Wi-Fi backup, set usage limits and restore your previous settings.">
+  <meta property="og:image" content="https://lionelapex.github.io/net-switcher/images/v2-overview.png">
+  <meta property="og:url" content="https://lionelapex.github.io/net-switcher/guide.html">
+  <link rel="icon" href="images/logo.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap mast">
+  <a class="brand" href="./"><img width="38" height="38" src="images/logo.png" alt="">NetSwitcher</a>
+  <nav aria-label="Primary" id="nav">
+    <a href="./#tour">App tour</a><a href="./#features">Features</a>
+    <a href="guide.html" aria-current="page">Setup guide</a><a href="./#faq">FAQ</a>
+  </nav>
+  <a class="source" href="https://github.com/Lionelapex/net-switcher"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#github"/></svg> GitHub <svg class="icon small" aria-hidden="true" focusable="false"><use href="icons.svg#external"/></svg></a>
+  <button type="button" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#menu"/></svg></button>
+</div></header>
+<main id="main" class="guide">
+  <div class="wrap">
+    <div class="guide-intro">
+      <p class="eyebrow">NetSwitcher for Windows</p>
+      <h1>Setup guide</h1>
+      <p class="lede">Start in monitoring mode, check both adapters and choose how you want to switch.</p>
+    </div>
+    <div class="guide-layout">
+      <aside aria-label="On this page">
+        <p class="eyebrow">On this page</p>
+        <a href="#start">1. Get the app</a>
+        <a href="#monitor">2. Check your adapters</a>
+        <a href="#backup">3. Set up backup</a>
+        <a href="#combined">4. Share connections</a>
+        <a href="#usage">5. Track Wi-Fi usage</a>
+        <a href="#restore">6. Restore settings</a>
+      </aside>
+      <div class="guide-body">
+        <section id="start">
+          <h2>1. Get the app</h2>
+          <p>Download <strong>NetSwitcher.exe</strong> on a 64-bit Windows 10 or 11 PC. Save it in a folder you plan to keep, especially if you want the app to start at sign-in. You can run it directly without an installer or Python.</p>
+          <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe" class="button primary" aria-label="Download NetSwitcher.exe for Windows"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#windows"/></svg>Download for Windows</a>
+          <p>For an offline guide and license, download and extract the <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip">portable ZIP</a>. You can also find the files under <strong>Assets</strong> on <a href="https://github.com/Lionelapex/net-switcher/releases/latest">GitHub Releases</a>.</p>
+          <p>To verify your download, open PowerShell in the download folder and run <code>Get-FileHash .\NetSwitcher.exe -Algorithm SHA256</code>. Compare the result with the entry for that file in the <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">release checksums</a>.</p>
+          <p><strong>Upgrading from version 1?</strong> Select <strong>Reset Windows Defaults</strong> in the old app, wait for it to finish and close it before starting the new one. Only the old session can restore its saved browser proxy.</p>
+        </section>
+        <section id="monitor">
+          <h2>2. Check your adapters</h2>
+          <p>Open <strong>NetSwitcher.exe</strong>. In <strong>Overview &amp; Telemetry</strong>, check that the Ethernet and Wi-Fi names match your devices. You can change the selected adapters while monitoring.</p>
+          <p>Open <strong>Diagnostics</strong> to test your router, internet connection and DNS. A router may ignore pings even when you have internet access.</p>
+          <a href="images/v2-overview.png"><img loading="lazy" src="images/v2-overview.png" width="1412" height="952" alt="Demo of the Ethernet and Wi-Fi selectors on the Overview screen."></a>
+        </section>
+        <section id="backup">
+          <h2>3. Set up automatic backup</h2>
+          <p>Choose <strong>Relaunch as Admin</strong> and approve the Windows prompt. In the new window, select <strong>Fast Metric</strong> and enable <strong>Auto-switch if active internet drops</strong>. Select <strong>Prefer Ethernet</strong> or <strong>Prefer Wi-Fi / LTE</strong>. NetSwitcher changes IPv4 priorities and keeps the other connection ready.</p>
+          <p>After repeated failed checks, the app switches to a working backup. It returns once the preferred link stays healthy. Some calls, games or downloads may need to reconnect. <strong>Strict Disable</strong> turns the standby adapter off, which disables automatic backup.</p>
+          <p>Choose <strong>Gaming Stability</strong> to compare connection times, jitter and failed checks. These checks measure the network path to test endpoints. Game servers can behave differently.</p>
+          <p>Use <strong>To tray</strong> to keep NetSwitcher active in the background. Starting at sign-in opens monitoring mode.</p>
+        </section>
+        <section id="combined">
+          <h2>4. Share connections across both links</h2>
+          <p>Choose <strong>Combined Links</strong> and open <strong>Combined Proxy &amp; Apps</strong>. Start with <strong>Adaptive</strong>. Enable the Windows proxy for compatible browsers or copy a local proxy address into your app’s proxy settings.</p>
+          <p>Separate connections can use different links. Each stream stays on a single link. App and website rules apply only to traffic using the NetSwitcher proxy. UDP games, VPN traffic and apps ignoring the proxy can take other routes.</p>
+        </section>
+        <section id="usage">
+          <h2>5. Track Wi-Fi usage</h2>
+          <p>In <strong>Usage &amp; App Rules</strong>, enter a monthly allowance in GB and pick a reset day from 1 to 28. The counter includes uploads and downloads from all apps on the selected wireless adapter while NetSwitcher runs.</p>
+          <p>At 80% you receive a warning. At 100% NetSwitcher pauses wireless proxy traffic. Other apps can still use Wi-Fi directly. Use your provider’s controls if you need a strict billing limit.</p>
+        </section>
+        <section id="restore">
+          <h2>6. Restore your previous settings</h2>
+          <p>Choose <strong>Emergency restore</strong> or close the app window to restore saved adapter states, IPv4 priorities and the Windows browser proxy. From the tray, right-click the icon and choose the option to restore and quit.</p>
+          <p>If the app stopped unexpectedly, reconnect any missing adapters and reopen NetSwitcher. Approve the administrator prompt to retry recovery. Version 2 can recover settings it saved during its own sessions.</p>
+          <p>For more on routing rules, local data and recovery, read the <a href="https://github.com/Lionelapex/net-switcher/blob/main/docs/NetSwitcher-2.md">full reference on GitHub</a>.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap foot">
+  <a class="brand" href="./"><img width="38" height="38" src="images/logo.png" alt="">NetSwitcher</a>
+  <div class="footlinks"><a href="https://github.com/Lionelapex/net-switcher/blob/main/LICENSE">MIT license</a><a href="https://github.com/Lionelapex/net-switcher/issues">Report an issue</a><a href="https://github.com/Lionelapex/net-switcher/releases">All releases</a><a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">Checksums</a></div>
+</div></footer>
+</body>
+</html>

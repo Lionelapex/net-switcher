@@ -3,68 +3,99 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Download NetSwitcher for Windows 10 and 11. Monitor Ethernet and Wi-Fi, choose a preferred connection and switch to your backup automatically.">
-  <title>NetSwitcher | Download for Windows</title>
+  <title>NetSwitcher | Switch between Ethernet and Wi-Fi on Windows</title>
+  <meta name="description" content="Download NetSwitcher for Windows 10 and 11. Monitor your connections, pick a preferred link and switch to your backup automatically.">
+  <meta name="theme-color" content="#080d17">
+  <link rel="canonical" href="https://lionelapex.github.io/net-switcher/">
+  <meta property="og:title" content="NetSwitcher | Switch between Ethernet and Wi-Fi on Windows">
+  <meta property="og:description" content="Download NetSwitcher for Windows 10 and 11. Monitor your connections, pick a preferred link and switch to your backup automatically.">
+  <meta property="og:image" content="https://lionelapex.github.io/net-switcher/images/v2-overview.png">
+  <meta property="og:url" content="https://lionelapex.github.io/net-switcher/">
   <link rel="icon" href="images/logo.png">
-  <style>
-    :root { color-scheme:dark; font-family:"Segoe UI",system-ui,sans-serif; color:#f4f7ff; background:#101217; }
-    * { box-sizing:border-box; }
-    body { margin:0; background:radial-gradient(ellipse at 85% 35%,#192438,transparent 52%); min-height:100vh; }
-    header,main,footer { width:min(1160px,90%); margin:auto; }
-    header,nav,footer,.brand,.actions,.download { display:flex; align-items:center; }
-    header,footer { justify-content:space-between; flex-wrap:wrap; gap:18px; padding:24px 0; }
-    header { border-bottom:1px solid #303641; }
-    .brand { gap:12px; font-size:21px; font-weight:650; }
-    nav { gap:24px; }
-    a { color:#a8c7ff; text-underline-offset:4px; }
-    a:hover { color:white; }
-    a:focus-visible { outline:3px solid #5de5c9; outline-offset:5px; }
-    main { display:grid; grid-template-columns:.95fr 1.25fr; align-items:center; gap:5%; padding:clamp(56px,9vw,130px) 0; }
-    h1 { margin:16px 0 22px; font-size:clamp(42px,4.25vw,65px); letter-spacing:-.045em; line-height:1.05; text-wrap:balance; }
-    h2 { font-size:21px; margin:0 0 10px; }
-    p { color:#c0c9d9; font-size:17px; line-height:1.6; margin:0; }
-    .os { color:#6edac8; font-size:14px; font-weight:650; }
-    .actions { gap:20px; flex-wrap:wrap; margin:32px 0 15px; }
-    .download { gap:10px; background:#92bcff; color:#0d1d33; padding:15px 21px; border-radius:9px; font-weight:700; text-decoration:none; }
-    .download:hover { background:#b5d1ff; color:#0c1726; }
-    .extra,footer,nav { font-size:14px; }
-    figure { margin:0; }
-    figure img { width:100%; height:auto; display:block; border:1px solid #394457; border-radius:12px; box-shadow:0 25px 65px #0006; }
-    figcaption { text-align:center; font-size:13px; color:#a2b1c8; margin:15px 0 0; }
-    .instructions { grid-column:1/-1; margin-top:34px; border-top:1px solid #303641; padding-top:32px; }
-    .instructions p { font-size:16px; }
-    footer { color:#a2b1c8; padding-bottom:36px; }
-    @media(max-width:890px) {
-      main { grid-template-columns:1fr; gap:45px; padding:46px 0; }
-      .instructions { margin:0; }
-      header,nav { gap:16px; }
-      .brand { font-size:19px; }
-      .brand img { width:34px; height:34px; }
-    }
-  </style>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
 </head>
 <body>
-  <header>
-    <div class="brand"><img src="images/logo.png" alt="" width="42" height="42">NetSwitcher</div>
-    <nav aria-label="Project"><a href="https://github.com/Lionelapex/net-switcher/releases/latest">Release notes</a><a href="https://github.com/Lionelapex/net-switcher">GitHub</a></nav>
-  </header>
-  <main>
-    <section>
-      <p class="os">Windows 10 and 11 &nbsp; / &nbsp; 64-bit</p>
-      <h1>Choose when to switch connections.</h1>
-      <p>Watch Ethernet and Wi-Fi side by side. Pick your preferred connection and let NetSwitcher move to your backup if the first one drops.</p>
-      <div class="actions">
-        <a class="download" href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download NetSwitcher.exe</a>
-        <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip">Portable ZIP</a>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap mast">
+  <a class="brand" href="./"><img width="38" height="38" src="images/logo.png" alt="">NetSwitcher</a>
+  <nav aria-label="Primary" id="nav">
+    <a href="./#tour">App tour</a><a href="./#features">Features</a>
+    <a href="guide.html">Setup guide</a><a href="./#faq">FAQ</a>
+  </nav>
+  <a class="source" href="https://github.com/Lionelapex/net-switcher"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#github"/></svg> GitHub <svg class="icon small" aria-hidden="true" focusable="false"><use href="icons.svg#external"/></svg></a>
+  <button type="button" id="menu" aria-label="Open navigation" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#menu"/></svg></button>
+</div></header>
+<main id="main">
+  <section class="hero" aria-labelledby="intro">
+    <div class="mesh" aria-hidden="true"></div>
+    <div class="signals" aria-hidden="true">
+      <div class="signal wired"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#ethernet"/></svg></span></div>
+      <div class="signal wireless"><span><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#wifi"/></svg></span></div>
+    </div>
+    <div class="copy">
+      <a href="https://github.com/Lionelapex/net-switcher/releases/latest" class="release"><span class="pulse"></span><span id="version">Latest release</span><span class="sep"></span>Release notes <svg class="icon small" aria-hidden="true" focusable="false"><use href="icons.svg#arrow"/></svg></a>
+      <h1 id="intro">Two connections.<br><span>One simple switch.</span></h1>
+      <p class="lede">Monitor Ethernet and Wi-Fi side by side. Pick your preferred connection or let NetSwitcher switch when one drops.</p>
+      <div class="actions"><a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe" class="button primary" aria-label="Download NetSwitcher.exe for Windows"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#windows"/></svg>Download for Windows</a><a href="https://github.com/Lionelapex/net-switcher/releases" class="button secondary">GitHub Releases <svg class="icon small" aria-hidden="true" focusable="false"><use href="icons.svg#external"/></svg></a></div>
+      <p class="detail">Windows 10 &amp; 11 <b>·</b> 64-bit <b>·</b> Free and open source</p>
+    </div>
+    <div id="tour" class="preview">
+      <div class="window">
+        <div class="titlebar">
+          <span><img width="19" height="19" src="images/logo.png" alt="">NetSwitcher</span>
+          <span class="demo">Demo preview</span>
+          <div class="chrome" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <a href="images/v2-overview.png" class="screen" id="full-view" aria-label="Open full-size app screenshot">
+          <img id="screen" src="images/v2-overview.png" width="1412" height="952" alt="NetSwitcher overview with live network speed charts for Ethernet and Wi-Fi." fetchpriority="high">
+          <span class="expand"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#expand"/></svg></span>
+        </a>
       </div>
-      <p class="extra">No installer required. &nbsp; <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">SHA-256 checksums</a></p>
-    </section>
-    <figure><img src="images/v2-overview.png" alt="NetSwitcher demo showing Ethernet and Wi-Fi speeds and a switch to enable automatic backup."><figcaption>NetSwitcher in demo mode</figcaption></figure>
-    <section class="instructions">
-      <h2>Getting started</h2>
-      <p>Restore your settings and close any older copy first. Open <strong>NetSwitcher.exe</strong> to monitor your adapters. Choose <strong>Relaunch as Admin</strong> to change network priority. The ZIP also includes the guide and license.</p>
-    </section>
-  </main>
-  <footer><span>Open source under the MIT License</span><nav aria-label="Help"><a href="https://github.com/Lionelapex/net-switcher/blob/main/docs/NetSwitcher-2.md">Setup and recovery</a><a href="https://github.com/Lionelapex/net-switcher/releases">All releases</a></nav></footer>
+      <div class="views" role="group" aria-label="Choose an app screenshot" hidden>
+        <button type="button" data-shot="overview" aria-pressed="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#chart"/></svg>Overview</button>
+        <button type="button" data-shot="profiles" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#sliders"/></svg>Profiles</button>
+        <button type="button" data-shot="traffic" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#gauge"/></svg>Usage &amp; rules</button>
+        <button type="button" data-shot="diagnostics" aria-pressed="false"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#pulse"/></svg>Diagnostics</button>
+      </div>
+      <p id="caption" aria-live="polite">Compare live speeds and check which connection has priority.</p>
+    </div>
+  </section>
+  <section class="wrap features" id="features">
+    <p class="eyebrow">Features</p>
+    <h2>Make the most of both links.</h2>
+    <div class="feature-list">
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#swap"/></svg><h3>Automatic backup</h3><p>Keep your second connection ready. Switch back to your preferred link once it stays healthy.</p></article>
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#pulse"/></svg><h3>Gaming Stability</h3><p>Compare latency, jitter and failed checks. A brief spike alone won’t trigger a switch.</p></article>
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#split"/></svg><h3>Combined Links</h3><p>Share new proxy connections across both links, or choose a route for a specific app or site.</p></article>
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#gauge"/></svg><h3>Hotspot allowance</h3><p>Track Wi-Fi usage while the app runs. Get a warning at 80% and pause Wi-Fi proxy traffic at your limit.</p></article>
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#sliders"/></svg><h3>Saved profiles</h3><p>Keep different settings for gaming, streaming, downloads and everyday work. Apply them in a click.</p></article>
+      <article><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#restore"/></svg><h3>Emergency restore</h3><p>Restore the settings NetSwitcher saved before switching, even after an interrupted session.</p></article>
+    </div>
+    <a href="guide.html" class="text-link">Read the setup guide <svg class="icon small" aria-hidden="true" focusable="false"><use href="icons.svg#arrow"/></svg></a>
+  </section>
+  <section class="faq wrap" id="faq">
+    <div><p class="eyebrow">FAQ</p><h2>Before you <br>download</h2></div>
+    <div class="questions">
+      <details><summary>Which file should I download?</summary><p>Choose <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe">NetSwitcher.exe</a> for 64-bit Windows 10 or 11. It runs without an installer or Python. The <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip">portable ZIP</a> includes the same executable, a setup guide and the license.</p></details>
+      <details><summary>Does NetSwitcher need administrator access?</summary><p>Monitoring works with a standard account. To change adapter priorities, select <strong>Relaunch as Admin</strong> and approve the Windows prompt.</p></details>
+      <details><summary>Will Combined Links double my download speed?</summary><p>Each connection uses one network. Combined Links can share separate requests across Ethernet and Wi-Fi for apps that use the proxy. A single stream stays on one path.</p></details>
+      <details><summary>Will a call or game stay connected?</summary><p>Some sessions need to reconnect if your internet address changes. Automatic backup helps new connections use the working link.</p></details>
+      <details><summary>How do I undo a switch?</summary><p>Choose <strong>Emergency restore</strong> or close the window. If a session was interrupted, reopen the app to retry recovery. <a href="guide.html#restore">See recovery steps</a>.</p></details>
+    </div>
+  </section>
+  <section class="final" id="download">
+    <div class="wrap">
+      <img src="images/logo.png" width="60" height="60" alt="">
+      <h2>Get NetSwitcher for Windows</h2>
+      <div class="actions"><a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe" class="button primary" aria-label="Download NetSwitcher.exe for Windows"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#windows"/></svg>Download for Windows</a><a class="button secondary" href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip"><svg class="icon" aria-hidden="true" focusable="false"><use href="icons.svg#download"/></svg>Portable ZIP</a></div>
+      <p class="detail"><a href="https://github.com/Lionelapex/net-switcher/releases/latest">Latest release</a> <b>·</b> <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">SHA-256 checksums</a></p>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap foot">
+  <a class="brand" href="./"><img width="38" height="38" src="images/logo.png" alt="">NetSwitcher</a>
+  <div class="footlinks"><a href="https://github.com/Lionelapex/net-switcher/blob/main/LICENSE">MIT license</a><a href="https://github.com/Lionelapex/net-switcher/issues">Report an issue</a><a href="https://github.com/Lionelapex/net-switcher/releases">All releases</a><a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">Checksums</a></div>
+</div></footer>
 </body>
 </html>

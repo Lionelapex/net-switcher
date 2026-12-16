@@ -6,7 +6,7 @@
 
 Monitor Ethernet and Wi-Fi, switch IPv4 priority, or share new proxy connections across both links.
 
-**Windows 10 & 11 · 64-bit**  ·  [Setup and recovery guide](docs/NetSwitcher-2.md)
+**Windows 10 & 11 · 64-bit**  ·  [Website and downloads](https://lionelapex.github.io/net-switcher/)  ·  [Setup and recovery guide](https://lionelapex.github.io/net-switcher/guide.html)
 
 [![Download Latest Windows EXE](https://img.shields.io/badge/Download_NetSwitcher.exe-Latest_Release-4F8CFF?style=for-the-badge&logo=windows)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)
 [![All Releases](https://img.shields.io/badge/View_All_Releases-GitHub-1E293B?style=for-the-badge&logo=github)](https://github.com/Lionelapex/net-switcher/releases)
