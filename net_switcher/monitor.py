@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import socket
 import threading
 import time
@@ -25,6 +26,9 @@ class LinkHealth:
     loss_pct: float = 0.0
     stability_score: float = 0.0  # 0..100 higher is better
     consecutive_failures: int = 0
+    consecutive_successes: int = 0
+    healthy_since: float = 0.0
+    source: str = ""
     last_checked: float = 0.0
     error: str = ""
 
@@ -43,7 +47,7 @@ def compute_stability_score(
     jit = jitter_ms if jitter_ms is not None else 0.0
 
     score = 100.0
-    # Penalize packet loss heavily (fatal for gaming & calls)
+    # Repeated failures to establish a TCP connection lower the score.
     score -= min(70.0, loss_pct * 1.4)
     # Penalize jitter (causes rubber-banding)
     score -= min(30.0, jit * 0.9)
@@ -59,7 +63,7 @@ def compute_stability_score(
 def probe_tcp_from_ip(
     source_ip: str,
     targets: Optional[List[Tuple[str, int]]] = None,
-    timeout: float = 2.0,
+    timeout: float = 1.0,
 ) -> Tuple[bool, Optional[float], str]:
     """Check internet connectivity by binding a TCP socket to source_ip."""
     if not source_ip:
@@ -102,6 +106,9 @@ class HealthMonitor:
         self.interval_sec = max(1.0, float(interval_sec))
         self._probe_fn = probe_fn
         self._stop_evt = threading.Event()
+        self._cycle = threading.Lock()
+        self._origins = {}
+        self._pool = None
         self._thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
         self._results_window: Dict[str, Deque[bool]] = {
@@ -132,7 +139,11 @@ class HealthMonitor:
         self._stop_evt.set()
         if self._thread is not None:
             self._thread.join(timeout=timeout)
-            self._thread = None
+            if not self._thread.is_alive():
+                self._thread = None
+        if self._pool is not None:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool = None
 
     @staticmethod
     def _calc_jitter(samples: Deque[float]) -> Optional[float]:
@@ -142,7 +153,18 @@ class HealthMonitor:
         return round(sum(diffs) / len(diffs), 1)
 
     def check_once(self) -> Dict[str, LinkHealth]:
+        if not self._cycle.acquire(blocking=False):
+            return self.get_snapshot()
+        try:
+            return self._sample()
+        finally:
+            self._cycle.release()
+
+    def _sample(self):
         endpoints = self._get_endpoints()
+        if self._pool is None:
+            self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="Health")
+        probes = {key: self._pool.submit(self._probe_fn, ip) for key, ip in endpoints.items() if ip}
         now = time.time()
         updated: Dict[str, LinkHealth] = {}
         for key in ("ethernet", "wifi"):
@@ -151,6 +173,11 @@ class HealthMonitor:
             res_win = self._results_window[key]
             lat_win = self._lat_window[key]
 
+            if self._origins.get(key) != ip:
+                self._origins[key] = ip
+                lat_win.clear()
+                res_win.clear()
+                prev = LinkHealth(key=key)
             if not ip:
                 res_win.append(False)
                 loss_pct = round((res_win.count(False) / len(res_win)) * 100.0, 1)
@@ -166,7 +193,10 @@ class HealthMonitor:
                     error="Disconnected / no IPv4",
                 )
             else:
-                ok, latency, err = self._probe_fn(ip)
+                try:
+                    ok, latency, err = probes[key].result()
+                except Exception as exc:
+                    ok, latency, err = False, None, str(exc)
                 res_win.append(ok)
                 if ok and latency is not None:
                     lat_win.append(latency)
@@ -182,9 +212,12 @@ class HealthMonitor:
                 health = LinkHealth(
                     key=key,
                     online=ok,
+                    source=ip,
                     latency_ms=latency,
                     jitter_ms=jitter,
                     loss_pct=loss_pct,
+                    consecutive_successes=prev.consecutive_successes + 1 if ok else 0,
+                    healthy_since=(prev.healthy_since or time.monotonic()) if ok else 0,
                     stability_score=score,
                     consecutive_failures=0 if ok else prev.consecutive_failures + 1,
                     last_checked=now,
@@ -192,16 +225,26 @@ class HealthMonitor:
                 )
             updated[key] = health
 
+        if self._stop_evt.is_set() or endpoints != self._get_endpoints():
+            return self.get_snapshot()
         with self._lock:
             self._health = updated
 
         try:
             self._on_update(self.get_snapshot())
-        except Exception:
-            pass
+        except Exception as exc:
+            if hasattr(self, "on_error"):
+                self.on_error(str(exc))
         return self.get_snapshot()
 
     def _loop(self) -> None:
         while not self._stop_evt.is_set():
-            self.check_once()
-            self._stop_evt.wait(self.interval_sec)
+            started = time.monotonic()
+            try:
+                self.check_once()
+            except Exception as exc:
+                if self._stop_evt.is_set():
+                    return
+                if hasattr(self, "on_error"):
+                    self.on_error(str(exc))
+            self._stop_evt.wait(max(0.1, self.interval_sec - (time.monotonic() - started)))

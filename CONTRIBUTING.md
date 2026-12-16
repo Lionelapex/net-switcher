@@ -27,7 +27,7 @@ To keep NetSwitcher dependable and safe for everyday users, direct pushes and fo
    ```
 5. Run the automated test suite and verify that every test passes:
    ```powershell
-   pytest -v
+   python -m pytest -v
    ```
 6. Commit your changes and push your branch to your fork:
    ```powershell
@@ -39,4 +39,4 @@ To keep NetSwitcher dependable and safe for everyday users, direct pushes and fo
 
 ## Design Guidelines
 
-Keep all user-facing labels and descriptions in plain, everyday English so non-technical users can understand every option immediately. Avoid em dashes, en dashes, and unnecessary technical jargon in documentation and UI copy. Always make sure that closing the app or clicking **Reset Windows Defaults** cleanly restores normal Windows network and proxy settings, and include tests in `tests/test_net_switcher.py` for logic changes.
+Keep all user-facing labels and descriptions in plain, everyday English so non-technical users can understand every option immediately. Avoid em dashes, en dashes, and unnecessary technical jargon in documentation and UI copy. Always make sure that closing the app or clicking **Emergency restore** cleanly restores normal Windows network and proxy settings, and include tests in `tests/test_net_switcher.py` for logic changes.

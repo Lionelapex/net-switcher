@@ -14,6 +14,8 @@ import customtkinter as ctk
 from PIL import Image
 
 from .adapters import AdapterInfo, relaunch_as_admin
+from .panels import Panels
+from .desktop import other_instance
 from .controller import (
     MODE_COMBINED,
     MODE_DEFAULT,
@@ -48,10 +50,12 @@ POLICY_DISPLAY_TO_KEY = {
     "Sticky by Host (Recommended)": "sticky_host",
     "Weighted Split": "weighted",
     "Round-Robin": "round_robin",
+    "Adaptive": "adaptive",
 }
 POLICY_KEY_TO_DISPLAY = {v: k for k, v in POLICY_DISPLAY_TO_KEY.items()}
 
 POLICY_HELP_TEXT = {
+    "adaptive": "Adjusts new connections using measured speeds, delay, jitter, failed checks and active streams.",
     "sticky_host": (
         "Best for everyday use: keeps each website on one connection so your logins, "
         "shopping carts, and streams stay connected."
@@ -450,7 +454,7 @@ class SignalFlowCanvas(tk.Canvas):
             MODE_WIFI: "Direct Wi-Fi",
             MODE_COMBINED: "Load Balancer",
             MODE_GAMING: "Gaming Stability",
-            MODE_DEFAULT: "Windows Default",
+            MODE_DEFAULT: "Monitoring",
         }.get(self._mode, "Router")
         self._draw_pill(
             hub_x - hub_half_w, hub_y - 24, hub_x + hub_half_w, hub_y + 24,
@@ -462,7 +466,7 @@ class SignalFlowCanvas(tk.Canvas):
         self.create_text(
             hub_x,
             hub_y + 9,
-            text="Local Proxy Active" if self._mode == MODE_COMBINED else "Direct OS Route",
+            text="Local proxy" if self._mode == MODE_COMBINED else ("View only" if self._mode == MODE_DEFAULT else "Direct OS route"),
             fill=t.text_muted,
             font=("Segoe UI", 8),
         )
@@ -507,12 +511,16 @@ class SplitBarCanvas(tk.Canvas):
             self.create_line(split_x, 0, split_x, h, fill=t.bg_card, width=3)
 
 
-class NetSwitcherApp(ctk.CTk):
+class NetSwitcherApp(Panels, ctk.CTk):
     """Refined Windows desktop application for NetSwitcher."""
 
-    def __init__(self, controller: NetSwitcherController) -> None:
+    def __init__(self, controller: NetSwitcherController, startup=False) -> None:
         super().__init__()
         self.controller = controller
+        self._actions = queue.Queue()
+        self._tray = None
+        self._closing = False
+        self._legacy = not controller.demo_mode and other_instance()
         self.theme: ThemePalette = get_theme(self.controller.config.theme)
         self._log_queue: queue.Queue[str] = queue.Queue()
         self._dirty_state = threading.Event()
@@ -529,16 +537,33 @@ class NetSwitcherApp(ctk.CTk):
 
         ctk.set_appearance_mode(self.theme.appearance)
 
-        self.title("NetSwitcher")
-        self.geometry("1080x780")
-        self.minsize(960, 710)
+        self.title("NetSwitcher 2")
+        width, height = 1130, 762
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+            rect = wintypes.RECT()
+            if ctypes.windll.user32.SystemParametersInfoW(48, 0, ctypes.byref(rect), 0):
+                scale = ctk.ScalingTracker.get_window_scaling(self)
+                factor = min(1, (rect.right - rect.left - 20) / (width * scale),
+                             (rect.bottom - rect.top - 52) / (height * scale))
+                if factor < 1:
+                    ctk.set_window_scaling(max(.65, factor))
+                    ctk.set_widget_scaling(max(.65, factor))
+        self.geometry(f"{width}x{height}")
+        self.minsize(1030, 705)
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self._load_brand_assets()
 
         self._build_ui()
         self._apply_theme_colors()
 
-        threading.Thread(target=self._initial_start, daemon=True).start()
+        for line in self.controller.history.events():
+            self._enqueue_log(line)
+        self.bind("<Unmap>", self._unmap, add="+")
+        if startup and not self._legacy and not self.controller.recovery.data:
+            self.after(350, self._hide_to_tray)
+        self._job(self._initial_start, self._startup_complete)
         self.after(120, self._poll_updates)
 
     def _load_brand_assets(self) -> None:
@@ -565,13 +590,16 @@ class NetSwitcherApp(ctk.CTk):
     def _mark_dirty(self) -> None:
         self._dirty_state.set()
 
+    def _startup_complete(self, _result):
+        if self.controller.recovery.data and not self.controller.has_privileges() and not self._legacy:
+            self._select_tab("diagnostics")
+            if messagebox.askyesno("Previous session interrupted",
+                    "NetSwitcher has saved settings to restore. Reopen as administrator to finish recovery?", parent=self):
+                self._on_relaunch_admin()
+
     def _initial_start(self) -> None:
-        try:
-            self.controller.start_background_services()
-            self.controller.log("NetSwitcher ready. Select a routing mode in the sidebar.")
-        except Exception as exc:
-            self.controller.log(f"Adapter discovery failed: {exc}")
-        self._mark_dirty()
+        self.controller.start_background_services()
+        self.controller.log("Monitoring started. Select a mode to manage connections.")
 
     # ------------------------------------------------------------------
     # UI Construction
@@ -595,7 +623,7 @@ class NetSwitcherApp(ctk.CTk):
 
         # Brand Header with embedded logo
         brand = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        brand.grid(row=0, column=0, padx=16, pady=(18, 16), sticky="ew")
+        brand.grid(row=0, column=0, padx=16, pady=(10, 6), sticky="ew")
 
         if self._logo_image is not None:
             ctk.CTkLabel(brand, text="", image=self._logo_image).pack(side="left", padx=(0, 10))
@@ -610,7 +638,7 @@ class NetSwitcherApp(ctk.CTk):
         self.brand_title.pack(anchor="w")
         self.brand_sub = ctk.CTkLabel(
             brand_text,
-            text="Dual-Link Manager",
+            text="Connection manager   /   2.0",
             font=ctk.CTkFont(family="Segoe UI", size=10),
         )
         self.brand_sub.pack(anchor="w")
@@ -626,8 +654,8 @@ class NetSwitcherApp(ctk.CTk):
         self.mode_rows: Dict[str, ModeOptionRow] = {}
         mode_defs = [
             (MODE_GAMING, "Gaming Stability", "Auto-picks lowest-lag link"),
-            (MODE_ETHERNET, "Ethernet Only", "Cable only · full speed"),
-            (MODE_WIFI, "Wi-Fi / LTE Only", "Wireless or hotspot"),
+            (MODE_ETHERNET, "Prefer Ethernet", "Use your network cable"),
+            (MODE_WIFI, "Prefer Wi-Fi / LTE", "Wireless or hotspot"),
             (MODE_COMBINED, "Combined Links", "Share across both links"),
         ]
         for idx, (m_key, m_title, m_sub) in enumerate(mode_defs, start=2):
@@ -646,7 +674,7 @@ class NetSwitcherApp(ctk.CTk):
             text="VIEWS",
             font=ctk.CTkFont(family="Segoe UI", size=10, weight="bold"),
         )
-        self.lbl_sec_views.grid(row=6, column=0, padx=18, pady=(16, 6), sticky="w")
+        self.lbl_sec_views.grid(row=6, column=0, padx=18, pady=(7, 3), sticky="w")
 
         nav_holder = ctk.CTkFrame(self.sidebar, fg_color="transparent")
         nav_holder.grid(row=7, column=0, padx=12, sticky="ew")
@@ -657,24 +685,27 @@ class NetSwitcherApp(ctk.CTk):
             [
                 ("overview", "  Overview & Telemetry"),
                 ("proxy", "  Combined Proxy & Apps"),
-                ("logs", "  Activity Log"),
+                ("profiles", "  Profiles & Startup"),
+                ("traffic", "  Usage & App Rules"),
+                ("diagnostics", "  Diagnostics"),
+                ("logs", "  Connection History"),
             ]
         ):
             nbtn = ctk.CTkButton(
                 nav_holder,
                 text=tab_text,
-                height=32,
+                height=29,
                 corner_radius=7,
                 anchor="w",
                 font=ctk.CTkFont(family="Segoe UI", size=12),
                 command=lambda tk_key=tab_key: self._select_tab(tk_key),
             )
-            nbtn.grid(row=row_i, column=0, pady=2, sticky="ew")
+            nbtn.grid(row=row_i, column=0, pady=1, sticky="ew")
             self.nav_buttons[tab_key] = nbtn
 
         # Bottom Dock: Theme Picker + Reset Defaults
         bottom_dock = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        bottom_dock.grid(row=10, column=0, padx=14, pady=(10, 16), sticky="sew")
+        bottom_dock.grid(row=10, column=0, padx=14, pady=(6, 9), sticky="sew")
         bottom_dock.grid_columnconfigure(0, weight=1)
 
         self.lbl_theme = ctk.CTkLabel(
@@ -698,7 +729,7 @@ class NetSwitcherApp(ctk.CTk):
 
         self.reset_btn = ctk.CTkButton(
             bottom_dock,
-            text="Reset Windows Defaults",
+            text="Emergency restore",
             height=32,
             corner_radius=7,
             border_width=1,
@@ -709,7 +740,7 @@ class NetSwitcherApp(ctk.CTk):
 
         self.reset_help_lbl = ctk.CTkLabel(
             bottom_dock,
-            text="Restores automatic Windows network & proxy settings.",
+            text="Undo this session’s network changes.",
             font=ctk.CTkFont(family="Segoe UI", size=10),
             wraplength=214,
             justify="left",
@@ -771,6 +802,9 @@ class NetSwitcherApp(ctk.CTk):
             font=ctk.CTkFont(family="Segoe UI", size=12),
             command=self._on_refresh_clicked,
         )
+        self.tray_btn = ctk.CTkButton(top_right, text="To tray", width=72, height=30, corner_radius=7,
+                                      font=ctk.CTkFont("Segoe UI", 12), command=self._hide_to_tray)
+        self.tray_btn.pack(side="left", padx=(0, 8))
         self.refresh_btn.pack(side="left")
 
         self.topbar_divider = ctk.CTkFrame(self.main_area, height=1, corner_radius=0, border_width=0)
@@ -786,6 +820,7 @@ class NetSwitcherApp(ctk.CTk):
         self._build_overview_tab()
         self._build_proxy_tab()
         self._build_logs_tab()
+        self._build_panels()
 
         self._select_tab("overview")
 
@@ -891,6 +926,7 @@ class NetSwitcherApp(ctk.CTk):
             font=ctk.CTkFont(family="Segoe UI", size=11),
             anchor="w",
         )
+        self.mode_hint_lbl.configure(wraplength=665, justify="left")
         self.mode_hint_lbl.grid(row=2, column=0, columnspan=2, padx=16, pady=(8, 10), sticky="ew")
 
     def _build_nic_card(self, parent: ctk.CTkFrame, title: str, key: str, col: int) -> Dict[str, object]:
@@ -1107,7 +1143,7 @@ class NetSwitcherApp(ctk.CTk):
         self.sys_proxy_var = tk.BooleanVar(value=self.controller.config.apply_system_proxy)
         self.sys_proxy_switch = ctk.CTkSwitch(
             self.proxy_cfg_card,
-            text="Use Combined Mode automatically in web browsers",
+            text="Use Windows browser proxy in Combined mode",
             variable=self.sys_proxy_var,
             command=self._on_sys_proxy_toggled,
             font=ctk.CTkFont(family="Segoe UI", size=12),
@@ -1253,14 +1289,14 @@ class NetSwitcherApp(ctk.CTk):
 
         self.lbl_log_hdr = ctk.CTkLabel(
             lhead,
-            text="System & Routing Events",
+            text="Connection history",
             font=ctk.CTkFont(family="Segoe UI", size=14, weight="bold"),
         )
         self.lbl_log_hdr.grid(row=0, column=0, sticky="w")
 
         self.lbl_log_sub = ctk.CTkLabel(
             lhead,
-            text="Live record of connection switches, automatic backup failovers, and proxy changes.",
+            text="Last 1,000 local events, including outages, switches and minute-by-minute quality.",
             font=ctk.CTkFont(family="Segoe UI", size=11),
         )
         self.lbl_log_sub.grid(row=1, column=0, sticky="w", pady=(2, 0))
@@ -1426,16 +1462,22 @@ class NetSwitcherApp(ctk.CTk):
         )
         self.log_box.configure(fg_color=t.bg_well, border_color=t.border, text_color=t.text_secondary)
 
+        self.tray_btn.configure(fg_color=t.bg_selected, text_color=t.text_primary, hover_color=t.bg_hover)
+        self._paint_panels()
         self._ui_cache.clear()
         self._refresh_nav_styles()
         self._render_state()
 
     def _select_tab(self, tab_key: str) -> None:
         self._active_tab = tab_key
+        self._render_panels()
         titles = {
             "overview": "Overview & Telemetry",
-            "proxy": "Combined Proxy & App Splitting",
-            "logs": "Activity Log",
+            "proxy": "Combined Proxy & Apps",
+            "profiles": "Profiles & Startup",
+            "traffic": "Usage & App Rules",
+            "diagnostics": "Diagnostics",
+            "logs": "Connection History",
         }
         self.view_title_lbl.configure(text=titles.get(tab_key, "NetSwitcher"))
         self.tab_frames[tab_key].tkraise()
@@ -1473,56 +1515,74 @@ class NetSwitcherApp(ctk.CTk):
         self._apply_theme_colors()
 
     def _on_relaunch_admin(self) -> None:
-        if relaunch_as_admin():
+        if relaunch_as_admin(["--handoff"]):
             self._on_close()
         else:
             messagebox.showwarning("Elevation Cancelled", "Administrator permission was not granted.")
 
-    def _on_refresh_clicked(self) -> None:
-        def _work() -> None:
-            try:
-                self.controller.refresh_adapters()
-                self.controller.monitor.check_once()
-                self.controller.log("Refreshed network adapters.")
-            except Exception as exc:
-                self.controller.log(f"Refresh error: {exc}")
-            self._mark_dirty()
+    def _on_refresh_clicked(self):
+        def scan():
+            self._legacy = not self.controller.demo_mode and other_instance()
+            if not self.controller._ready:
+                self.controller.start_background_services()
+            self.controller.refresh_adapters()
+            self.controller.monitor.check_once()
+            self.controller.log("Refreshed network adapters.")
+        self._job(scan)
 
-        threading.Thread(target=_work, daemon=True).start()
+    def _on_adapter_selected(self, _key):
+        eth = self.eth_card["var"].get()
+        wifi = self.wifi_card["var"].get()
+        self._job(lambda: self.controller.set_selected_adapters(
+            "" if eth == "(None)" else eth, "" if wifi == "(None)" else wifi))
 
-    def _on_adapter_selected(self, _key: str) -> None:
-        eth_name = self.eth_card["var"].get()
-        wifi_name = self.wifi_card["var"].get()
-        self.controller.set_selected_adapters(
-            "" if eth_name == "(None)" else eth_name,
-            "" if wifi_name == "(None)" else wifi_name,
-        )
+    def _on_strategy_changed(self, value):
+        method = "metric" if value == "Fast Metric" else "strict"
+        self._job(lambda: self.controller.update_settings(switch_strategy=method))
 
-    def _on_strategy_changed(self, value: str) -> None:
-        strategy = "metric" if value == "Fast Metric" else "strict"
-        self.strategy_help_lbl.configure(text=STRATEGY_HELP_TEXT.get(strategy, ""))
-        self.controller.update_settings(switch_strategy=strategy)
-        self.controller.log(f"Switch method set to: {value}")
-
-    def _on_failover_toggled(self) -> None:
+    def _on_failover_toggled(self):
         enabled = bool(self.failover_var.get())
-        self.controller.update_settings(auto_failover=enabled)
-        self.controller.log(f"Auto-failover {'enabled' if enabled else 'disabled'}.")
+        self._job(lambda: self.controller.update_settings(auto_failover=enabled))
 
-    def _on_sys_proxy_toggled(self) -> None:
-        self.controller.update_settings(apply_system_proxy=bool(self.sys_proxy_var.get()))
+    def _on_sys_proxy_toggled(self):
+        enabled = bool(self.sys_proxy_var.get())
+        self._job(lambda: self.controller.update_settings(apply_system_proxy=enabled))
 
-    def _on_policy_changed(self, display_val: str) -> None:
-        policy = POLICY_DISPLAY_TO_KEY.get(display_val, "sticky_host")
-        self.policy_help_lbl.configure(text=POLICY_HELP_TEXT.get(policy, ""))
-        self.controller.update_settings(balance_policy=policy)
-        self.controller.log(f"Balancing policy set to: {display_val}")
+    def _on_policy_changed(self, display_val):
+        self._job(lambda: self.controller.update_settings(balance_policy=POLICY_DISPLAY_TO_KEY[display_val]))
 
-    def _on_weight_changed(self, raw_val: float) -> None:
+    def _on_weight_changed(self, raw_val):
         w = int(round(raw_val))
         self.weight_lbl.configure(text=self._weight_text(w))
         self.split_bar.set_data(w, self.theme)
-        self.controller.update_settings(ethernet_weight=w)
+        if getattr(self, "_pending_weight", None):
+            self.after_cancel(self._pending_weight)
+        def commit():
+            self._pending_weight = None
+            self._job(lambda: self.controller.update_settings(ethernet_weight=w))
+        self._pending_weight = self.after(300, commit)
+
+    def _sync_controls(self):
+        cfg = self.controller.config
+        strict = cfg.switch_strategy == "strict"
+        self.strategy_var.set("Strict Disable" if strict else "Fast Metric")
+        self.strategy_help_lbl.configure(text=STRATEGY_HELP_TEXT[cfg.switch_strategy])
+        self.failover_var.set(cfg.auto_failover)
+        self.failover_switch.configure(state="disabled" if strict else "normal")
+        self.failover_help_lbl.configure(text=(
+            "Strict Disable turns off the standby adapter. Select Fast Metric to use automatic backup."
+            if strict else "Direct modes use the backup when your preferred link fails. Gaming always monitors both links."))
+        self.sys_proxy_var.set(cfg.apply_system_proxy)
+        self.policy_var.set(POLICY_KEY_TO_DISPLAY[cfg.balance_policy])
+        self.policy_help_lbl.configure(text=POLICY_HELP_TEXT[cfg.balance_policy])
+        self.weight_slider.set(cfg.ethernet_weight)
+        self.weight_slider.configure(state="disabled" if cfg.balance_policy in ("adaptive", "round_robin") else "normal")
+        self.weight_help_lbl.configure(text={
+            "adaptive": "Live target for new connections. The split adapts as link quality and demand change.",
+            "round_robin": "New connections alternate between available links."
+        }.get(cfg.balance_policy, "Adjust the share of new connections. Existing streams keep their original route."))
+        self._ui_cache.clear()
+        self._mark_dirty()
 
     def _get_endpoint_address(self, key: str) -> str:
         p = self.controller.proxy
@@ -1548,32 +1608,13 @@ class NetSwitcherApp(ctk.CTk):
     def _clear_log(self) -> None:
         self.log_box.configure(state="normal")
         self.log_box.delete("1.0", "end")
+        self.controller.history.clear_events()
         self.log_box.configure(state="disabled")
 
-    def _switch_mode_async(self, mode: str) -> None:
-        if self._busy:
-            return
-        if not self.controller.has_privileges():
-            messagebox.showwarning(
-                "Administrator Required",
-                "Changing Windows routing metrics or adapter states requires Administrator privileges.\n\n"
-                "Click 'Relaunch as Admin' in the top right.",
-            )
-            return
-
-        self._busy = True
-        self._set_mode_controls_enabled(False)
-
-        def _work() -> None:
-            try:
-                self.controller.set_mode(mode)
-            except Exception as exc:
-                self.controller.log(f"Error switching to {mode}: {exc}")
-            finally:
-                self._busy = False
-                self._mark_dirty()
-
-        threading.Thread(target=_work, daemon=True).start()
+    def _switch_mode_async(self, mode):
+        if self._allow_switch():
+            self._legacy = False
+            self._job(lambda: self.controller.set_mode(mode))
 
     def _set_mode_controls_enabled(self, enabled: bool) -> None:
         if self._controls_enabled == enabled:
@@ -1581,7 +1622,13 @@ class NetSwitcherApp(ctk.CTk):
         self._controls_enabled = enabled
         for row in self.mode_rows.values():
             row.set_enabled(enabled)
-        self.reset_btn.configure(state="normal" if enabled else "disabled")
+        state = "normal" if enabled else "disabled"
+        self.reset_btn.configure(state=state)
+        for control in (self.refresh_btn, self.sys_proxy_switch, self.strategy_seg, self.policy_menu, self.check_button):
+            control.configure(state=state)
+        self.failover_switch.configure(state=state if self.controller.config.switch_strategy != "strict" else "disabled")
+        for card in (self.eth_card, self.wifi_card):
+            card["dropdown"].configure(state=state if self.controller.current_mode == MODE_DEFAULT else "disabled")
 
     def _set_if_changed(self, cache_key: str, value: object, apply_fn: Callable[[], None]) -> None:
         if self._ui_cache.get(cache_key) == value:
@@ -1593,6 +1640,14 @@ class NetSwitcherApp(ctk.CTk):
     # Periodic UI Refresh & Animation
     # ------------------------------------------------------------------
     def _poll_updates(self) -> None:
+        self._drain_actions()
+        if self._closing:
+            try:
+                if self.winfo_exists():
+                    self.after(100, self._poll_updates)
+            except tk.TclError:
+                pass
+            return
         new_lines: List[str] = []
         while True:
             try:
@@ -1603,6 +1658,8 @@ class NetSwitcherApp(ctk.CTk):
             self.log_box.configure(state="normal")
             for line in new_lines:
                 self.log_box.insert("end", line + "\n")
+            if int(self.log_box.index("end-1c").split(".")[0]) > 1001:
+                self.log_box.delete("1.0", "end-1001l")
             self.log_box.see("end")
             self.log_box.configure(state="disabled")
 
@@ -1625,8 +1682,9 @@ class NetSwitcherApp(ctk.CTk):
         if not self._busy:
             self._set_mode_controls_enabled(True)
 
+        self._render_panels()
         adapters: List[AdapterInfo] = list(self.controller.adapters)
-        names = tuple(a.name for a in adapters) or ("(None)",)
+        names = ("(None)",) + tuple(a.name for a in adapters)
 
         health = self.controller.get_health_snapshot()
         stats = self.controller.get_proxy_stats()
@@ -1672,12 +1730,12 @@ class NetSwitcherApp(ctk.CTk):
             else:
                 if adapter.status.lower() == "disabled":
                     pill_state = ("Disabled", t.bg_well, t.text_muted)
-                elif h and h.last_checked > 0:
+                elif h and h.last_checked > 0 and h.source == adapter.ipv4:
                     if h.online:
                         is_online = True
                         lat = f"{h.latency_ms:.0f} ms" if h.latency_ms is not None else "OK"
                         jit = f" ±{h.jitter_ms:.0f}" if (h.jitter_ms is not None and h.jitter_ms > 0) else ""
-                        loss_str = f" · {h.loss_pct:.0f}% loss" if h.loss_pct > 0 else ""
+                        loss_str = f" · {h.loss_pct:.0f}% failed" if h.loss_pct > 0 else ""
                         pill_state = (f"● Online · {lat}{jit}{loss_str}", t.ok_bg, t.ok_color)
                     else:
                         pill_state = ("● Offline", t.err_bg, t.err_color)
@@ -1747,15 +1805,27 @@ class NetSwitcherApp(ctk.CTk):
             row.apply_state(t, selected=(mode == m_key), accent_color=mode_accents[m_key])
 
         # Contextual Mode Hint
-        active_g = (self.controller.gaming_active_link or "best link").capitalize()
-        hints = {
-            MODE_GAMING: f"Gaming Stability is active and locked onto {active_g} for the lowest lag and packet loss, with your backup link ready.",
-            MODE_ETHERNET: "Ethernet Only is active. All internet traffic goes straight over your cable at full speed.",
-            MODE_WIFI: "Wi-Fi / LTE Only is active. All internet traffic goes straight over your wireless or hotspot connection.",
-            MODE_COMBINED: "Combined Links is active. The local proxy shares separate sites and apps across both connections.",
-            MODE_DEFAULT: "Windows Default is active. Windows is automatically choosing your network priority.",
-        }
-        hint_txt = hints.get(mode, "")
+        c = self.controller
+        hint_txt = c.reason or "Monitoring only. Choose a mode to manage IPv4 connections."
+        if self._legacy:
+            hint_txt = "Previous version running. Reset and exit that copy before switching, then click Refresh."
+        elif c.recovery.error or (c.recovery.data and not c._session):
+            hint_txt = "Recovery pending. Use Emergency restore before switching."
+        elif c._quota_blocked:
+            hint_txt = "Wi-Fi budget reached. Wi-Fi proxy streams are paused. Direct apps can still use data."
+        if self._busy:
+            hint_txt = "Checking network settings…"
+        percent = c.config.ethernet_weight
+        if c.config.balance_policy == "adaptive":
+            percent = c.adaptive_weight
+        elif c.config.balance_policy == "round_robin":
+            percent = 50
+        if c._quota_blocked:
+            percent = 100
+        if not getattr(self, "_pending_weight", None):
+            self._set_if_changed("split", percent, lambda: (
+                self.weight_lbl.configure(text=self._weight_text(percent)), self.split_bar.set_data(percent, t),
+                self.weight_slider.set(percent)))
         self._set_if_changed("mode_hint", hint_txt, lambda txt=hint_txt: self.mode_hint_lbl.configure(text=txt))
 
         # Proxy Tab Endpoints & Stats
@@ -1792,5 +1862,10 @@ class NetSwitcherApp(ctk.CTk):
             )
 
     def _on_close(self) -> None:
-        self.controller.shutdown()
-        self.destroy()
+        if self._closing:
+            return
+        self._closing = True
+        self._set_mode_controls_enabled(False)
+        self.view_title_lbl.configure(text="Restoring settings…")
+        if not self._busy:
+            self._finish_close()

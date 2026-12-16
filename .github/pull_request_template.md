@@ -9,7 +9,7 @@
 - [ ] Documentation update
 
 ## Checklist before requesting review
-- [ ] I ran `pytest -v` locally and all tests pass.
+- [ ] I ran `python -m pytest -v` locally and all tests pass.
 - [ ] My changes do not require force-pushing or modifying unrelated files.
 - [ ] Any new user-facing settings include clear plain-English descriptions.
 - [ ] I have tested the app in `--demo` mode (or on real adapters where applicable).

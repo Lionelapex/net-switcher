@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download NetSwitcher for Windows 10 and 11. Monitor Ethernet and Wi-Fi, choose a preferred connection and switch to your backup automatically.">
+  <title>NetSwitcher | Download for Windows</title>
+  <link rel="icon" href="images/logo.png">
+  <style>
+    :root { color-scheme:dark; font-family:"Segoe UI",system-ui,sans-serif; color:#f4f7ff; background:#101217; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 35%,#192438,transparent 52%); min-height:100vh; }
+    header,main,footer { width:min(1160px,90%); margin:auto; }
+    header,nav,footer,.brand,.actions,.download { display:flex; align-items:center; }
+    header,footer { justify-content:space-between; flex-wrap:wrap; gap:18px; padding:24px 0; }
+    header { border-bottom:1px solid #303641; }
+    .brand { gap:12px; font-size:21px; font-weight:650; }
+    nav { gap:24px; }
+    a { color:#a8c7ff; text-underline-offset:4px; }
+    a:hover { color:white; }
+    a:focus-visible { outline:3px solid #5de5c9; outline-offset:5px; }
+    main { display:grid; grid-template-columns:.95fr 1.25fr; align-items:center; gap:5%; padding:clamp(56px,9vw,130px) 0; }
+    h1 { margin:16px 0 22px; font-size:clamp(42px,4.25vw,65px); letter-spacing:-.045em; line-height:1.05; text-wrap:balance; }
+    h2 { font-size:21px; margin:0 0 10px; }
+    p { color:#c0c9d9; font-size:17px; line-height:1.6; margin:0; }
+    .os { color:#6edac8; font-size:14px; font-weight:650; }
+    .actions { gap:20px; flex-wrap:wrap; margin:32px 0 15px; }
+    .download { gap:10px; background:#92bcff; color:#0d1d33; padding:15px 21px; border-radius:9px; font-weight:700; text-decoration:none; }
+    .download:hover { background:#b5d1ff; color:#0c1726; }
+    .extra,footer,nav { font-size:14px; }
+    figure { margin:0; }
+    figure img { width:100%; height:auto; display:block; border:1px solid #394457; border-radius:12px; box-shadow:0 25px 65px #0006; }
+    figcaption { text-align:center; font-size:13px; color:#a2b1c8; margin:15px 0 0; }
+    .instructions { grid-column:1/-1; margin-top:34px; border-top:1px solid #303641; padding-top:32px; }
+    .instructions p { font-size:16px; }
+    footer { color:#a2b1c8; padding-bottom:36px; }
+    @media(max-width:890px) {
+      main { grid-template-columns:1fr; gap:45px; padding:46px 0; }
+      .instructions { margin:0; }
+      header,nav { gap:16px; }
+      .brand { font-size:19px; }
+      .brand img { width:34px; height:34px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="images/logo.png" alt="" width="42" height="42">NetSwitcher</div>
+    <nav aria-label="Project"><a href="https://github.com/Lionelapex/net-switcher/releases/latest">Release notes</a><a href="https://github.com/Lionelapex/net-switcher">GitHub</a></nav>
+  </header>
+  <main>
+    <section>
+      <p class="os">Windows 10 and 11 &nbsp; / &nbsp; 64-bit</p>
+      <h1>Choose when to switch connections.</h1>
+      <p>Watch Ethernet and Wi-Fi side by side. Pick your preferred connection and let NetSwitcher move to your backup if the first one drops.</p>
+      <div class="actions">
+        <a class="download" href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Download NetSwitcher.exe</a>
+        <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip">Portable ZIP</a>
+      </div>
+      <p class="extra">No installer required. &nbsp; <a href="https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt">SHA-256 checksums</a></p>
+    </section>
+    <figure><img src="images/v2-overview.png" alt="NetSwitcher demo showing Ethernet and Wi-Fi speeds and a switch to enable automatic backup."><figcaption>NetSwitcher in demo mode</figcaption></figure>
+    <section class="instructions">
+      <h2>Getting started</h2>
+      <p>Restore your settings and close any older copy first. Open <strong>NetSwitcher.exe</strong> to monitor your adapters. Choose <strong>Relaunch as Admin</strong> to change network priority. The ZIP also includes the guide and license.</p>
+    </section>
+  </main>
+  <footer><span>Open source under the MIT License</span><nav aria-label="Help"><a href="https://github.com/Lionelapex/net-switcher/blob/main/docs/NetSwitcher-2.md">Setup and recovery</a><a href="https://github.com/Lionelapex/net-switcher/releases">All releases</a></nav></footer>
+</body>
+</html>
