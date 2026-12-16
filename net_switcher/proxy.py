@@ -12,6 +12,9 @@ import ipaddress
 import socket
 import struct
 import threading
+import time
+
+from .traffic import client_name, host_rule
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
@@ -44,6 +47,7 @@ class LinkSelector:
         self._links: Dict[str, LinkEndpoint] = {}
         self._rr_counter = 0
         self._weighted_bucket = 0
+        self.blocked = set()
 
     def update_links(self, links: Dict[str, LinkEndpoint]) -> None:
         with self._lock:
@@ -59,26 +63,30 @@ class LinkSelector:
             if key in self._links:
                 self._links[key].healthy = healthy
 
+    def block(self, keys):
+        with self._lock:
+            self.blocked = set(keys)
+
     def get_link(self, key: str) -> Optional[LinkEndpoint]:
         with self._lock:
             return self._links.get(key)
 
     def available_links(self) -> List[LinkEndpoint]:
         with self._lock:
-            healthy = [ep for ep in self._links.values() if ep.healthy and ep.ipv4]
+            healthy = [ep for ep in self._links.values() if ep.healthy and ep.ipv4 and ep.key not in self.blocked]
             if healthy:
                 return healthy
-            return [ep for ep in self._links.values() if ep.ipv4]
+            return [ep for ep in self._links.values() if ep.ipv4 and ep.key not in self.blocked]
 
     def choose(self, target_host: str, pinned_key: Optional[str] = None) -> List[LinkEndpoint]:
         """Return ordered candidate endpoints (primary first, optional fallback second)."""
         with self._lock:
             if pinned_key is not None:
                 ep = self._links.get(pinned_key)
-                return [ep] if (ep and ep.ipv4) else []
+                return [ep] if (ep and ep.ipv4 and ep.key not in self.blocked) else []
 
-            healthy = [ep for ep in self._links.values() if ep.healthy and ep.ipv4]
-            pool = healthy if healthy else [ep for ep in self._links.values() if ep.ipv4]
+            healthy = [ep for ep in self._links.values() if ep.healthy and ep.ipv4 and ep.key not in self.blocked]
+            pool = healthy if healthy else [ep for ep in self._links.values() if ep.ipv4 and ep.key not in self.blocked]
             if not pool:
                 return []
             if len(pool) == 1:
@@ -87,9 +95,9 @@ class LinkSelector:
             eth = next((ep for ep in pool if ep.key == "ethernet"), pool[0])
             wifi = next((ep for ep in pool if ep.key == "wifi"), pool[-1])
 
-            if self.ethernet_weight >= 100:
+            if self.policy != "round_robin" and self.ethernet_weight >= 100:
                 return [eth, wifi]
-            if self.ethernet_weight <= 0:
+            if self.policy != "round_robin" and self.ethernet_weight <= 0:
                 return [wifi, eth]
 
             if self.policy == "sticky_host":
@@ -98,7 +106,7 @@ class LinkSelector:
                 primary, fallback = (eth, wifi) if bucket < self.ethernet_weight else (wifi, eth)
                 return [primary, fallback]
 
-            if self.policy == "weighted":
+            if self.policy in ("weighted", "adaptive"):
                 # Smooth deterministic weighted distribution (Bresenham-style accumulator)
                 self._weighted_bucket += self.ethernet_weight
                 if self._weighted_bucket >= 100:
@@ -148,6 +156,13 @@ class MultiLinkProxyServer:
         self._started_evt = threading.Event()
         self._start_error: Optional[BaseException] = None
         self._running = False
+        self._clients = set()
+        self._streams = {}
+        self._rules = {}
+        self._blocked = set()
+        self._limits = {}
+        self._next_chunk = {}
+        self._abort = threading.Event()
 
         # Actual bound ports (useful when port=0 in tests)
         self.bound_http_port: int = http_port
@@ -165,6 +180,37 @@ class MultiLinkProxyServer:
     def update_policy(self, policy: str, ethernet_weight: int) -> None:
         self.selector.update_policy(policy, ethernet_weight)
 
+    def set_controls(self, rules, blocked, limits):
+        self._rules = dict(rules)
+        self._limits = dict(limits)
+        self.selector.block(blocked)
+        self._blocked = set(blocked)
+        def cancel_blocked():
+            for task, key in tuple(self._streams.items()):
+                if key in self._blocked:
+                    task.cancel()
+        if self._running and self._loop and blocked:
+            self._loop.call_soon_threadsafe(cancel_blocked)
+
+    async def _route(self, writer, host, pinned_key):
+        rules = self._rules
+        if pinned_key or not rules:
+            return pinned_key
+        match = host_rule(host, rules)
+        if match is None and any(name.startswith("app:") for name in rules):
+            name = await asyncio.to_thread(client_name, writer.get_extra_info("peername"))
+            match = rules.get("app:" + name)
+        return None if match == "auto" else match
+
+    async def _handle(self, handler, reader, writer, pin):
+        task = asyncio.current_task()
+        self._clients.add(task)
+        try:
+            await handler(reader, writer, pin)
+        finally:
+            self._clients.discard(task)
+            writer.close()
+
     def set_link_health(self, key: str, healthy: bool) -> None:
         self.selector.set_health(key, healthy)
 
@@ -179,11 +225,17 @@ class MultiLinkProxyServer:
     def start(self, timeout: float = 5.0) -> None:
         if self._running:
             return
+        self._next_chunk.clear()
+        self._abort.clear()
         self._started_evt.clear()
         self._start_error = None
         self._thread = threading.Thread(target=self._run_loop, name="NetSwitcherProxy", daemon=True)
         self._thread.start()
         if not self._started_evt.wait(timeout=timeout):
+            self._abort.set()
+            if self._loop:
+                self._loop.call_soon_threadsafe(self._loop.stop)
+            self._thread.join(timeout)
             raise TimeoutError("Timed out starting MultiLinkProxyServer")
         if self._start_error is not None:
             raise RuntimeError(f"Failed to start proxy server: {self._start_error}") from self._start_error
@@ -196,6 +248,11 @@ class MultiLinkProxyServer:
         async def _shutdown() -> None:
             for srv in list(self._servers):
                 srv.close()
+            clients = tuple(self._clients)
+            for task in clients:
+                task.cancel()
+            if clients:
+                await asyncio.gather(*clients, return_exceptions=True)
             for srv in list(self._servers):
                 await srv.wait_closed()
             self._servers.clear()
@@ -208,8 +265,8 @@ class MultiLinkProxyServer:
         try:
             fut = asyncio.run_coroutine_threadsafe(_shutdown(), loop)
             fut.result(timeout=timeout)
-        except Exception:
-            pass
+        except Exception as exc:
+            self._log(f"Proxy cleanup needed extra time: {exc}")
         finally:
             loop.call_soon_threadsafe(loop.stop)
             if self._thread is not None:
@@ -224,6 +281,8 @@ class MultiLinkProxyServer:
         self._loop = loop
         try:
             loop.run_until_complete(self._start_servers())
+            if self._abort.is_set():
+                return
             self._running = True
             self._started_evt.set()
             self._log(
@@ -233,35 +292,44 @@ class MultiLinkProxyServer:
             loop.run_forever()
         except BaseException as exc:
             self._start_error = exc
-            self._started_evt.set()
         finally:
-            try:
-                loop.close()
-            except Exception:
-                pass
+            self._running = False
+            for srv in self._servers:
+                srv.close()
+            self._servers.clear()
+            pending = asyncio.all_tasks(loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            loop.close()
+            self._started_evt.set()
 
     async def _start_servers(self) -> None:
         http_srv = await asyncio.start_server(
-            lambda r, w: self._handle_http_client(r, w, pinned_key=None),
+            lambda r, w: self._handle(self._handle_http_client, r, w, None),
             self.host,
             self.http_port,
         )
+        self._servers.append(http_srv)
         socks_srv = await asyncio.start_server(
-            lambda r, w: self._handle_socks5_client(r, w, pinned_key=None),
+            lambda r, w: self._handle(self._handle_socks5_client, r, w, None),
             self.host,
             self.socks_port,
         )
+        self._servers.append(socks_srv)
         eth_srv = await asyncio.start_server(
-            lambda r, w: self._handle_http_client(r, w, pinned_key="ethernet"),
+            lambda r, w: self._handle(self._handle_http_client, r, w, "ethernet"),
             self.host,
             self.ethernet_pin_port,
         )
+        self._servers.append(eth_srv)
         wifi_srv = await asyncio.start_server(
-            lambda r, w: self._handle_http_client(r, w, pinned_key="wifi"),
+            lambda r, w: self._handle(self._handle_http_client, r, w, "wifi"),
             self.host,
             self.wifi_pin_port,
         )
-        self._servers = [http_srv, socks_srv, eth_srv, wifi_srv]
+        self._servers.append(wifi_srv)
 
         self.bound_http_port = http_srv.sockets[0].getsockname()[1]
         self.bound_socks_port = socks_srv.sockets[0].getsockname()[1]
@@ -289,8 +357,7 @@ class MultiLinkProxyServer:
                 try:
                     ip_obj = ipaddress.ip_address(dest_host)
                     if ip_obj.version == 6:
-                        local_addr = None
-                        family = socket.AF_INET6
+                        raise ConnectionError("Pinned proxy routing requires an IPv4 destination")
                 except ValueError:
                     pass
 
@@ -303,8 +370,11 @@ class MultiLinkProxyServer:
                     ),
                     timeout=connect_timeout,
                 )
+                if endpoint.key in self._blocked:
+                    writer.close()
+                    raise ConnectionError("Usage limit reached")
                 return reader, writer, endpoint
-            except BaseException as exc:
+            except Exception as exc:
                 last_exc = exc
                 with self._stats_lock:
                     if endpoint.key in self._stats:
@@ -320,6 +390,8 @@ class MultiLinkProxyServer:
         remote_writer: asyncio.StreamWriter,
         link_key: str,
     ) -> None:
+        task = asyncio.current_task()
+        self._streams[task] = link_key
         with self._stats_lock:
             st = self._stats.setdefault(link_key, LinkStats())
             st.active_connections += 1
@@ -335,6 +407,14 @@ class MultiLinkProxyServer:
                     chunk = await src.read(32768)
                     if not chunk:
                         break
+                    if link_key in self._blocked:
+                        raise ConnectionError("Usage limit reached")
+                    rate = self._limits.get(link_key, 0)
+                    if rate > 0:
+                        now = time.monotonic()
+                        start = max(now, self._next_chunk.get(link_key, now))
+                        self._next_chunk[link_key] = start + len(chunk) / (rate * 125000)
+                        await asyncio.sleep(start - now)
                     dst.write(chunk)
                     await dst.drain()
                     with self._stats_lock:
@@ -359,6 +439,7 @@ class MultiLinkProxyServer:
                 return_exceptions=True,
             )
         finally:
+            self._streams.pop(task, None)
             with self._stats_lock:
                 st = self._stats.setdefault(link_key, LinkStats())
                 st.active_connections = max(0, st.active_connections - 1)
@@ -406,7 +487,7 @@ class MultiLinkProxyServer:
 
                 try:
                     remote_reader, remote_writer, endpoint = await self._open_upstream(
-                        dest_host, dest_port, pinned_key=pinned_key
+                        dest_host, dest_port, pinned_key=await self._route(client_writer, dest_host, pinned_key)
                     )
                 except Exception as exc:
                     msg = f"HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\n{exc}".encode("utf-8")
@@ -450,7 +531,7 @@ class MultiLinkProxyServer:
 
             try:
                 remote_reader, remote_writer, endpoint = await self._open_upstream(
-                    dest_host, dest_port, pinned_key=pinned_key
+                    dest_host, dest_port, pinned_key=await self._route(client_writer, dest_host, pinned_key)
                 )
             except Exception as exc:
                 msg = f"HTTP/1.1 502 Bad Gateway\r\nContent-Type: text/plain\r\n\r\n{exc}".encode("utf-8")
@@ -461,7 +542,7 @@ class MultiLinkProxyServer:
 
             # Strip hop-by-hop Proxy-Connection header and forward request
             filtered_headers = [
-                h for h in headers if not h.lower().startswith("proxy-connection:")
+                h for h in headers if not h.lower().startswith(("proxy-connection:", "proxy-authorization:"))
             ]
             forwarded = f"{method} {path} {version}\r\n" + "\r\n".join(filtered_headers) + "\r\n\r\n"
             remote_writer.write(forwarded.encode("latin-1"))
@@ -527,7 +608,7 @@ class MultiLinkProxyServer:
 
             try:
                 remote_reader, remote_writer, endpoint = await self._open_upstream(
-                    dest_host, dest_port, pinned_key=pinned_key
+                    dest_host, dest_port, pinned_key=await self._route(client_writer, dest_host, pinned_key)
                 )
             except Exception:
                 client_writer.write(b"\x05\x04\x00\x01\x00\x00\x00\x00\x00\x00")

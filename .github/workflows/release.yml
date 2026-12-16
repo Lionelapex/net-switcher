@@ -3,60 +3,106 @@ name: Test & Build Windows Release
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ['v*']
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   test-and-build:
     runs-on: windows-latest
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
         with:
-          python-version: "3.13"
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
       - name: Run automated tests
-        run: pytest -v
+        run: python -m pytest -v
 
-      - name: Build NetSwitcher.exe
+      - name: Build Windows executable
         shell: pwsh
-        run: .\build_exe.ps1
+        run: ./build_exe.ps1
 
-      - name: Upload NetSwitcher.exe artifact
-        uses: actions/upload-artifact@v4
+      - name: Prepare portable ZIP and SHA-256 checksums
+        shell: pwsh
+        run: ./package_release.ps1
+
+      - name: Save tested Windows files
+        uses: actions/upload-artifact@v7
         with:
-          name: NetSwitcher-Windows-EXE
-          path: dist/NetSwitcher.exe
+          name: NetSwitcher-Windows
+          path: build/release/
           if-no-files-found: error
 
-      - name: Publish GitHub Release on version tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}"
-          $notes = @"
-          ## NetSwitcher $tag (Windows 10 / 11)
+  publish:
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: publish-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: NetSwitcher-Windows
+          path: release
 
-          ### Quick Start (No Python Needed)
-          1. Download **`NetSwitcher.exe`** below.
-          2. Double-click to open (if Windows SmartScreen appears, click **More info -> Run anyway**, then click **Yes** on the Admin prompt).
-          3. Choose **Gaming Stability (Auto)**, **Ethernet Only**, **Wi-Fi / LTE Only**, or **Combined Links**.
-          4. Optional: Right-click the taskbar icon while running and choose **Pin to taskbar**.
-          "@
-          gh release create $tag dist/NetSwitcher.exe --title "NetSwitcher $tag" --notes $notes --latest
+      - name: Publish verified release assets
+        working-directory: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "Expected a tag like v2.0.0"; exit 1; }
+          sha256sum --check SHA256SUMS.txt
+          unzip -t NetSwitcher-Windows-x64.zip
+          files=(NetSwitcher.exe NetSwitcher-Windows-x64.zip SHA256SUMS.txt)
+          base="https://github.com/$GH_REPO/releases/download/$TAG"
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          ## NetSwitcher for Windows 10 and 11 (64-bit)
+
+          **[Download NetSwitcher.exe]($base/NetSwitcher.exe)**  ·  [Portable ZIP with guide]($base/NetSwitcher-Windows-x64.zip)  ·  [Checksums]($base/SHA256SUMS.txt)
+
+          Monitor Ethernet and Wi-Fi, switch automatically if a connection drops, and set rules for apps that use the local proxy. This release includes profiles, usage alerts, diagnostics and recovery after an interrupted session.
+
+          1. Restore the network settings in any older copy and exit it.
+          2. Open NetSwitcher.exe. Monitoring starts without an installer or Python.
+          3. Select **Relaunch as Admin** to change network priority or apply a profile.
+
+          [Setup and recovery guide](https://github.com/$GH_REPO/blob/$TAG/docs/NetSwitcher-2.md)
+          EOF
+
+          # A failed upload leaves a draft that can be completed by rerunning this job.
+          if ! gh release view "$TAG" --json isDraft >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --draft --title "NetSwitcher $TAG for Windows" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          if [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release view "$TAG" --json assets --jq '.assets[] | select(.size > 0 and .state == "uploaded") | .name' > "$RUNNER_TEMP/assets.txt"
+            for file in "${files[@]}"; do grep -Fxq "$file" "$RUNNER_TEMP/assets.txt"; done
+            flags=()
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease --latest=false); fi
+            gh release edit "$TAG" --draft=false "${flags[@]}"
+          fi
+          # Never replace a public binary on a rerun. Check the actual published files.
+          gh release download "$TAG" --dir "$RUNNER_TEMP/public" --pattern 'NetSwitcher*' --pattern SHA256SUMS.txt
+          cd "$RUNNER_TEMP/public"
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum --check SHA256SUMS.txt
+          unzip -t NetSwitcher-Windows-x64.zip

@@ -30,6 +30,7 @@ class AdapterInfo:
     metric: Optional[int] = None
     auto_metric: bool = True
     link_speed: str = ""
+    guid: str = ""
 
     @property
     def is_up(self) -> bool:
@@ -56,13 +57,15 @@ def relaunch_as_admin(extra_args: Optional[List[str]] = None) -> bool:
     if os.name != "nt":
         return False
     args = list(sys.argv[1:]) if getattr(sys, "frozen", False) else list(sys.argv)
+    args = [arg for arg in args if arg not in ("--startup", "--handoff")]
     if extra_args:
         args.extend(extra_args)
     params = subprocess.list2cmdline(args)
+    ctypes.windll.shell32.ShellExecuteW.restype = ctypes.c_void_p
     result = ctypes.windll.shell32.ShellExecuteW(
         None, "runas", sys.executable, params, None, 1
     )
-    return int(result) > 32
+    return int(result or 0) > 32
 
 
 def classify_adapter(name: str, description: str, media_type: str = "") -> str:
@@ -156,7 +159,7 @@ class WindowsNetworkBackend(NetworkBackend):
                 script,
             ],
             capture_output=True,
-            text=True,
+            text=True, encoding="utf-8", errors="replace",
             timeout=timeout,
             env=env,
             creationflags=creationflags,
@@ -168,11 +171,12 @@ class WindowsNetworkBackend(NetworkBackend):
 
     def list_adapters(self) -> List[AdapterInfo]:
         script = r"""
-$ErrorActionPreference = 'SilentlyContinue'
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $adapters = Get-NetAdapter | Where-Object { $_.HardwareInterface -eq $true -or $_.Status -eq 'Up' }
 $ips = Get-NetIPAddress -AddressFamily IPv4
 $ifaces = Get-NetIPInterface -AddressFamily IPv4
-$routes = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0'
+$routes = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue
 
 $result = foreach ($a in $adapters) {
     $idx = $a.ifIndex
@@ -180,6 +184,7 @@ $result = foreach ($a in $adapters) {
     $ifaceObj = $ifaces | Where-Object { $_.InterfaceIndex -eq $idx } | Select-Object -First 1
     $routeObj = $routes | Where-Object { $_.InterfaceIndex -eq $idx } | Sort-Object RouteMetric | Select-Object -First 1
     [PSCustomObject]@{
+        guid        = [string]$a.InterfaceGuid
         name        = $a.Name
         description = $a.InterfaceDescription
         ifIndex     = [int]$idx
@@ -209,6 +214,7 @@ $result | ConvertTo-Json -Depth 3 -Compress
             adapters.append(
                 AdapterInfo(
                     name=name,
+                    guid=str(item.get("guid") or "").lower(),
                     description=desc,
                     if_index=int(item.get("ifIndex", 0)),
                     status=str(item.get("status") or "Unknown"),
@@ -242,7 +248,9 @@ $result | ConvertTo-Json -Depth 3 -Compress
 
     def set_adapter_enabled(self, name: str, enabled: bool) -> None:
         cmd = "Enable-NetAdapter" if enabled else "Disable-NetAdapter"
-        script = f"{cmd} -Name $env:NS_ADAPTER -Confirm:$false -ErrorAction Stop"
+        script = ("$ErrorActionPreference='Stop'; $nic = @(Get-NetAdapter | Where-Object Name -eq $env:NS_ADAPTER); "
+                  "if ($nic.Count -ne 1) { throw 'Adapter missing or ambiguous' }; "
+                  f"$nic[0] | {cmd} -Confirm:$false -ErrorAction Stop")
         self._run_ps(script, env_vars={"NS_ADAPTER": name})
 
     def get_system_proxy(self) -> Dict[str, object]:

@@ -119,6 +119,7 @@ class ThroughputMonitor:
         self._stop_evt = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._tick = 0
+        self.on_bytes = None
 
         self._prev_if: Dict[str, Optional[int]] = {"ethernet": None, "wifi": None}
         self._prev_octets: Dict[str, Optional[Tuple[int, int, float]]] = {"ethernet": None, "wifi": None}
@@ -183,6 +184,9 @@ class ThroughputMonitor:
                     up_mbps = max(0.0, round(base_u + math.cos(phase * 0.8) * (base_u * 0.25), 1))
                 elif if_idx is not None:
                     if self._prev_if.get(key) != if_idx:
+                        self._hist_down[key] = deque([0.0] * self.history_len, maxlen=self.history_len)
+                        self._hist_up[key] = deque([0.0] * self.history_len, maxlen=self.history_len)
+                        self._current[key] = LinkTelemetry(key=key)
                         self._prev_if[key] = if_idx
                         self._prev_octets[key] = None
                     sample = self._reader_fn(if_idx)
@@ -194,11 +198,15 @@ class ThroughputMonitor:
                             prev_rx, prev_tx, prev_t = prev
                             dt = now - prev_t
                             if dt > 0.05 and rx_bytes >= prev_rx and tx_bytes >= prev_tx:
+                                if self.on_bytes:
+                                    self.on_bytes(key, rx_bytes - prev_rx, tx_bytes - prev_tx)
                                 down_mbps = round(((rx_bytes - prev_rx) * 8.0) / (dt * 1_000_000.0), 2)
                                 up_mbps = round(((tx_bytes - prev_tx) * 8.0) / (dt * 1_000_000.0), 2)
                 else:
                     self._prev_octets[key] = None
 
+                if self.demo_mode and self.on_bytes:
+                    self.on_bytes(key, int(down_mbps * 125000 * self.interval_sec), int(up_mbps * 125000 * self.interval_sec))
                 self._hist_down[key].append(down_mbps)
                 self._hist_up[key].append(up_mbps)
                 cur = self._current[key]
