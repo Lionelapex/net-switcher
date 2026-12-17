@@ -1,158 +1,112 @@
 <div align="center">
 
-<img src="docs/images/logo.png" alt="NetSwitcher Logo" width="116" height="116" />
+<img src="docs/images/logo.png" alt="NetSwitcher logo" width="116" height="116" />
 
 # NetSwitcher
 
-Monitor Ethernet and Wi-Fi, switch IPv4 priority, or share new proxy connections across both links.
+**Use Ethernet and Wi-Fi together on Windows, and stay on the line that works best.**
 
-**Windows 10 & 11 · 64-bit**  ·  [Website and downloads](https://lionelapex.github.io/net-switcher/)  ·  [Setup and recovery guide](https://lionelapex.github.io/net-switcher/guide.html)
+Monitor both links, switch which one Windows prefers, share new connections across both, and pause background apps that eat your data.
 
-[![Download Latest Windows EXE](https://img.shields.io/badge/Download_NetSwitcher.exe-Latest_Release-4F8CFF?style=for-the-badge&logo=windows)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)
-[![All Releases](https://img.shields.io/badge/View_All_Releases-GitHub-1E293B?style=for-the-badge&logo=github)](https://github.com/Lionelapex/net-switcher/releases)
+[![Download NetSwitcher.exe](https://img.shields.io/badge/Download-NetSwitcher.exe-4F8CFF?style=for-the-badge&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTF2MTFIMHpNMTMgMGgxMXYxMUgxM3pNMCAxM2gxMXYxMUgwek0xMyAxM2gxMXYxMUgxM3oiLz48L3N2Zz4%3D&logoColor=white)](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe)
+[![Website](https://img.shields.io/badge/Website-Guide_and_downloads-1E293B?style=for-the-badge&logo=githubpages&logoColor=white)](https://lionelapex.github.io/net-switcher/)
 
-[Download the portable ZIP](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip)  ·  [SHA-256 checksums](https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt)  ·  [Latest release notes](https://github.com/Lionelapex/net-switcher/releases/latest)
-
-![Windows 10 / 11](https://img.shields.io/badge/Windows-10_%2F_11-5B9BFF?style=flat-square)
-![Android Coming Soon](https://img.shields.io/badge/Android-Coming_Soon-4ADE80?style=flat-square&logo=android&logoColor=white)
-![License: MIT](https://img.shields.io/badge/Open_Source-MIT_License-D4A054?style=flat-square)
-[![PRs Welcome](https://img.shields.io/badge/PRs-Welcome-38BDB0?style=flat-square)](CONTRIBUTING.md)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10_and_11-5B9BFF?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDBoMTF2MTFIMHpNMTMgMGgxMXYxMUgxM3pNMCAxM2gxMXYxMUgwek0xMyAxM2gxMXYxMUgxM3oiLz48L3N2Zz4%3D&logoColor=white)
+![64-bit](https://img.shields.io/badge/Build-64--bit-334155?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)
+![Android coming soon](https://img.shields.io/badge/Android-Coming_soon-4ADE80?style=flat-square&logo=android&logoColor=white)
+[![MIT License](https://img.shields.io/badge/License-MIT-D4A054?style=flat-square)](LICENSE)
+[![Pull requests welcome](https://img.shields.io/badge/PRs-Welcome-38BDB0?style=flat-square)](CONTRIBUTING.md)
 
 </div>
 
----
+## Contents
 
-## What Is NetSwitcher and How Does It Work?
+1. [Features](#features)
+2. [Download](#download)
+3. [Getting started](#getting-started)
+4. [Choosing a mode](#choosing-a-mode)
+5. [Screenshots](#screenshots)
+6. [Coming soon: Android](#coming-soon-android)
+7. [Run or build from source](#run-or-build-from-source)
+8. [Project structure](#project-structure)
+9. [Contributing](#contributing)
+10. [Publishing a release](#publishing-a-release)
 
-NetSwitcher starts in monitoring mode. Prefer Ethernet or Prefer Wi-Fi keeps a backup available under Fast Metric. Gaming Stability compares recent TCP connection times, jitter and failed checks. Combined Links distributes new connections from proxy-aware apps. **App Data Manager** lets you see which Windows programs are actively using your internet, pause individual background apps via Windows Firewall, or turn on **Focus Mode** so only your whitelisted apps (such as your online game and voice chat) stay connected while everything else is paused. Profiles, automatic return, app and website rules, per-link proxy speed limits, data allowances, diagnostic checks, history and tray controls are available in the desktop window.
+## Features
 
-Use **Emergency restore** or **Restore all apps** to undo a session and unblock any paused apps right away. Closing the window also restores saved settings and resumes paused apps automatically. After an interrupted session, reopen the app as administrator to retry recovery. [See the full guide for limitations and operating details](docs/NetSwitcher-2.md).
+| Feature | What it does |
+| --- | --- |
+| **Live monitoring** | Starts in monitoring mode and shows both links side by side, with live speed, connection times, jitter and failed checks. |
+| **Preferred link** | Prefer Ethernet or Prefer Wi-Fi, with the other line kept ready as a backup under Fast Metric. |
+| **Gaming Stability** | Compares recent connection times, jitter and failed checks, and moves to the steadier line automatically. |
+| **Combined Links** | Shares new connections from proxy-aware apps across both lines through a local HTTP and SOCKS5 proxy. |
+| **App Data Manager** | Shows which programs are using your internet and pauses any background app through Windows Firewall. |
+| **Focus Mode** | Keeps only your whitelisted apps online, such as your game and voice chat, and pauses everything else. |
+| **Profiles and rules** | Saved profiles, automatic return, app and website rules, per-link speed limits and data allowances. |
+| **Diagnostics and history** | Connection checks you run yourself, a usage history, and tray controls. |
+| **Safe recovery** | **Emergency restore** and **Restore all apps** undo everything at once. Closing the window also restores your settings. |
 
----
+Read the [NetSwitcher 2 guide](docs/NetSwitcher-2.md) for limitations and full operating details.
 
-## Download for Windows
+## Download
 
 | File | When to choose it |
 | --- | --- |
 | [**NetSwitcher.exe**](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher.exe) | Run the app directly. No installer or Python needed. |
-| [NetSwitcher-Windows-x64.zip](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip) | Extract the app, guide and license together. |
-| [SHA256SUMS.txt](https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt) | Check the downloaded file against its SHA-256 digest. |
+| [NetSwitcher-Windows-x64.zip](https://github.com/Lionelapex/net-switcher/releases/latest/download/NetSwitcher-Windows-x64.zip) | Get the app, the guide and the license together. |
+| [SHA256SUMS.txt](https://github.com/Lionelapex/net-switcher/releases/latest/download/SHA256SUMS.txt) | Check your download against its SHA-256 checksum. |
 
-On the [latest release](https://github.com/Lionelapex/net-switcher/releases/latest), expand **Assets** and choose **NetSwitcher.exe**. The two **Source code** archives are for developers.
+All versions are on the [releases page](https://github.com/Lionelapex/net-switcher/releases). Under **Assets**, choose **NetSwitcher.exe**. The two **Source code** archives are for developers.
 
-1. If a previous version is running, restore its settings and close it.
+## Getting started
+
+1. If an older version is running, restore its settings and close it.
 2. Open **NetSwitcher.exe** and check the adapter names. Monitoring starts automatically.
-3. Choose **Relaunch as Admin** before changing network priority. [Read the full guide](docs/NetSwitcher-2.md) for proxy rules, usage limits and recovery.
+3. Choose **Relaunch as Admin** before changing network priority.
+4. Pick a mode from the table below.
 
-## Which Mode Should I Pick?
+> [!TIP]
+> If a session was interrupted, open the app again as administrator and it will finish restoring your settings. The [setup and recovery guide](https://lionelapex.github.io/net-switcher/guide.html) covers every step.
 
-Select **Gaming Stability** for quality-based switching. For a preferred line with backup, choose a direct mode with Fast Metric. Strict Disable disconnects the other adapter and turns automatic backup off. Use **Combined Links** for compatible proxy traffic across both links. A single stream uses one link.
+## Choosing a mode
 
-## App Screenshots
+| If you want to... | Choose |
+| --- | --- |
+| Stay on whichever line is steadier for games and calls | **Gaming Stability** |
+| Use one line and keep the other as a backup | **Prefer Ethernet** or **Prefer Wi-Fi** with **Fast Metric** |
+| Use only one line, with no automatic backup | **Strict Disable** (turns the other adapter off) |
+| Spread downloads and browsing across both lines | **Combined Links** |
 
-### Overview and Live Telemetry
+> [!NOTE]
+> Combined Links works with apps that use a proxy. A single download or stream still uses one line at a time.
 
-![Overview in demo mode](docs/images/v2-overview.png)
+## Screenshots
 
-### App Data Manager and Game Focus Whitelist
+<table>
+  <tr>
+    <td width="50%"><b>Overview and live telemetry</b><br /><img src="docs/images/v2-overview.png" alt="Overview in demo mode" /></td>
+    <td width="50%"><b>App Data Manager and Focus Mode</b><br /><img src="docs/images/app-data-manager.png" alt="App Data Manager in demo mode" /></td>
+  </tr>
+  <tr>
+    <td width="50%"><b>Profiles and automatic return</b><br /><img src="docs/images/v2-profiles.png" alt="Profiles in demo mode" /></td>
+    <td width="50%"><b>Usage and app rules</b><br /><img src="docs/images/v2-traffic.png" alt="Usage in demo mode" /></td>
+  </tr>
+</table>
 
-See which Windows programs are consuming data, pause individual background apps in one click, save a permanent whitelist of apps to keep online, and toggle **Focus Mode** to pause every non-whitelisted app while gaming or streaming.
+## Coming soon: Android
 
-![App Data Manager in demo mode](docs/images/app-data-manager.png)
+An Android version is planned and in development. It will watch your Wi-Fi and mobile data at the same time and keep your phone on whichever connection is faster and steadier.
 
-### Profiles and Automatic Return
+To follow progress, test early builds or suggest ideas, star or watch this repository, or open a [feature request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
 
-![Profiles in demo mode](docs/images/v2-profiles.png)
+## Run or build from source
 
-### Usage and App Rules
+You need Windows 10 or 11 and Python 3.10 or newer.
 
-![Usage in demo mode](docs/images/v2-traffic.png)
+**Quickest way:** clone the repository and double-click `install_and_build.bat`. It installs the requirements, builds `dist\NetSwitcher.exe`, and adds Desktop and Start Menu shortcuts.
 
----
-
-## Coming Soon: NetSwitcher for Android
-
-An Android version of NetSwitcher is currently planned and in development. It will bring the same simple experience to Android phones by watching both your Wi-Fi and your mobile data at the same time, helping your phone stay on whichever connection delivers better speed and stability.
-
-If you would like to follow progress, test early builds, or suggest ideas for the Android app, star or watch this repository or open a [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
-
----
-
-## Frequently Asked Questions
-
-For adapter switching, proxy scope, startup, data allowances and crash recovery, see the [NetSwitcher 2 guide](docs/NetSwitcher-2.md).
-
----
-
-## Open Source and Contributing
-
-NetSwitcher is free and open source under the [MIT License](LICENSE). Anyone is welcome to read the code, report problems, suggest improvements, or contribute new features for Windows and the upcoming Android version.
-
-To keep the project clean and dependable for everyday users, direct pushes and force pushes to `main` are blocked. Every change must come through a Pull Request, pass the automated test suite, and be reviewed and approved by `@Lionelapex` before merging. Please read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, or open a [Bug Report](https://github.com/Lionelapex/net-switcher/issues/new?template=bug_report.md) or [Feature Request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
-
----
-
-## Project Tree
-
-```text
-net-switcher/
-├── main.py                              # App launcher for both desktop GUI and CLI
-├── install_and_build.bat                # One-click script to install deps, build .exe, and add shortcuts
-├── package_release.ps1                  # Packages downloads and checksums for GitHub Releases
-├── build_exe.ps1                        # Builds standalone dist/NetSwitcher.exe using PyInstaller
-├── install_shortcuts.ps1                # Creates Desktop and Start Menu shortcuts
-├── run_as_admin.bat                     # Launches main.py directly with Administrator permission
-├── build_icon.py                        # Generates assets/NetSwitcher.ico and PNG logos
-├── requirements.txt                     # Python package requirements
-├── CONTRIBUTING.md                      # Open-source contribution guide and review rules
-├── LICENSE                              # MIT License
-├── assets/
-│   ├── NetSwitcher.ico                  # Multi-resolution Windows app icon
-│   └── logo.png                         # App logo displayed inside the window
-├── docs/
-│   └── images/                          # README logo, app screenshots, and install guides
-│       ├── logo.png
-│       ├── app-overview.png
-│       ├── app-proxy.png
-│       ├── install-steps.png
-│       └── modes-guide.png
-├── net_switcher/
-│   ├── adapters.py                      # Windows adapter discovery, priority switching, and system proxy
-│   ├── app_control.py                   # Active app scanner, Windows Firewall pause/resume, and Focus Whitelist
-│   ├── config.py                        # Saved user preferences (stored in AppData for the .exe)
-│   ├── controller.py                    # Mode switching, Gaming Stability, and auto-failover logic
-│   ├── gui.py                           # Desktop user interface and live visual charts
-│   ├── monitor.py                       # TCP timing, jitter, failed checks and stability
-│   ├── proxy.py                         # Local HTTP/HTTPS, SOCKS5, and per-app pinned proxy
-│   ├── desktop.py                       # Tray, sign-in and instance controls
-│   ├── diagnostics.py                   # User-initiated connectivity checks
-│   ├── panels.py                        # Profile, allowance and rules UI
-│   ├── state.py                         # Recovery journal and usage history
-│   ├── traffic.py                       # Adaptive weights and app matching
-│   ├── telemetry.py                     # Native Windows live Mbps speed reader
-│   └── themes.py                        # Four built-in color themes
-├── tests/
-│   ├── test_app_control.py              # App Data Manager, Focus Mode, whitelist, and safety tests
-│   ├── test_features.py                 # Policy, usage, recovery and loopback checks
-│   ├── test_netswitcher_reliability.py  # Regression cases
-│   └── test_net_switcher.py             # Automated unit and proxy integration tests
-└── .github/
-    ├── CODEOWNERS                       # Assigns @Lionelapex as required reviewer on all PRs
-    ├── pull_request_template.md         # Contributor pull request checklist
-    ├── ISSUE_TEMPLATE/
-    │   ├── bug_report.md                # Bug report form
-    │   └── feature_request.md           # Feature request form
-    └── workflows/
-        └── release.yml                  # Runs tests and builds NetSwitcher.exe automatically
-```
-
----
-
-## For Developers (Run or Build from Source)
-
-If you want to modify the code or build your own copy from source on Windows 10 or 11 with Python 3.10 or newer, clone the repository and double-click `install_and_build.bat`. It installs the Python requirements, builds `dist\NetSwitcher.exe`, and creates Desktop and Start Menu shortcuts automatically.
-
-You can also run the app directly from Python:
+**Run with Python:**
 
 ```powershell
 git clone https://github.com/Lionelapex/net-switcher.git
@@ -161,7 +115,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
-To preview the interface safely with simulated adapters without Administrator rights, run `python main.py --demo`. From an elevated terminal, mode commands keep monitoring until Ctrl+C restores the session. The default command restores any pending record immediately.
+**Preview safely:** `python main.py --demo` uses simulated adapters and needs no administrator rights.
+
+**Command line:** run these from an administrator terminal. Mode commands keep monitoring until you press Ctrl+C, which restores the session. `mode default` restores any pending session straight away.
 
 ```powershell
 python main.py status
@@ -172,14 +128,69 @@ python main.py mode combined --policy sticky_host --weight 60 --system-proxy
 python main.py mode default
 ```
 
-To run the automated test suite:
+**Tests:**
 
 ```powershell
 python -m pytest -v
 ```
 
-## Publishing a Windows release
+## Project structure
 
-Merge the reviewed changes into main and tag the tested commit with a new version such as v2.0.1. Push the tag to GitHub. The [release workflow](https://github.com/Lionelapex/net-switcher/actions/workflows/release.yml) runs tests, builds the executable, and publishes the three downloads above. Tags with a suffix such as v2.1.0-rc.1 create prereleases. Branch builds and pull requests only produce workflow artifacts.
+<details>
+<summary><b>Show the folder tree</b></summary>
 
-If an upload is interrupted, rerun the failed job to finish the draft. Published files are preserved on reruns. Use a new version tag to publish a changed executable.
+```text
+net-switcher/
+├── main.py                              # Starts the desktop app or the command line
+├── install_and_build.bat                # Installs requirements, builds the .exe, adds shortcuts
+├── build_exe.ps1                        # Builds dist/NetSwitcher.exe with PyInstaller
+├── package_release.ps1                  # Packages downloads and checksums for releases
+├── install_shortcuts.ps1                # Creates Desktop and Start Menu shortcuts
+├── run_as_admin.bat                     # Runs main.py as administrator
+├── build_icon.py                        # Generates the app icon and PNG logos
+├── requirements.txt                     # Python requirements
+├── CONTRIBUTING.md                      # How to contribute, and the review rules
+├── LICENSE                              # MIT License
+├── assets/                              # App icon and in-app logo
+├── docs/
+│   ├── NetSwitcher-2.md                 # Full user guide
+│   ├── index.html, guide.html           # Download website and setup guide
+│   └── images/                          # Logo and screenshots
+├── net_switcher/
+│   ├── adapters.py                      # Adapter discovery, priority switching, system proxy
+│   ├── app_control.py                   # App scanner, firewall pause and resume, Focus whitelist
+│   ├── config.py                        # Saved preferences (in AppData for the .exe)
+│   ├── controller.py                    # Modes, Gaming Stability and automatic failover
+│   ├── monitor.py                       # Connection timing, jitter, failed checks, stability
+│   ├── proxy.py                         # Local HTTP, HTTPS and SOCKS5 proxy, per-app pinning
+│   ├── traffic.py                       # Adaptive weights and app matching
+│   ├── telemetry.py                     # Live Mbps reader using Windows counters
+│   ├── state.py                         # Recovery journal and usage history
+│   ├── diagnostics.py                   # Connection checks you start yourself
+│   ├── gui.py                           # Desktop window and live charts
+│   ├── panels.py                        # Profiles, allowances and rules screens
+│   ├── desktop.py                       # Tray, sign-in and single-instance controls
+│   └── themes.py                        # Four built-in colour themes
+├── tests/                               # pytest suite for logic, proxy, recovery and safety
+└── .github/
+    ├── CODEOWNERS                       # Makes @Lionelapex the required reviewer
+    ├── pull_request_template.md         # Pull request checklist
+    ├── ISSUE_TEMPLATE/                  # Bug report and feature request forms
+    └── workflows/release.yml            # Runs tests and builds NetSwitcher.exe
+```
+
+</details>
+
+## Contributing
+
+NetSwitcher is free and open source under the [MIT License](LICENSE). Bug fixes, features, design polish, documentation and Android work are all welcome.
+
+Every change goes through a pull request, passes the automated tests, and is approved by `@Lionelapex` before merging. Start with [CONTRIBUTING.md](CONTRIBUTING.md), or open a [bug report](https://github.com/Lionelapex/net-switcher/issues/new?template=bug_report.md) or [feature request](https://github.com/Lionelapex/net-switcher/issues/new?template=feature_request.md).
+
+## Publishing a release
+
+1. Merge the reviewed changes into `main`.
+2. Tag the tested commit with a new version, such as `v2.1.2`, and push the tag.
+3. The [release workflow](https://github.com/Lionelapex/net-switcher/actions/workflows/release.yml) runs the tests, builds the executable and publishes the three downloads.
+
+Tags with a suffix, such as `v2.2.0-rc.1`, create prereleases. Branch builds and pull requests only produce workflow artifacts. If an upload is interrupted, rerun the failed job: files already published are kept. To publish a changed executable, use a new version tag.
