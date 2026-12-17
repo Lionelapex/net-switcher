@@ -286,7 +286,7 @@ class MultiLinkProxyServer:
             self._running = True
             self._started_evt.set()
             self._log(
-                f"Proxy started — Combined HTTP :{self.bound_http_port}, SOCKS5 :{self.bound_socks_port}, "
+                f"Proxy started. Combined HTTP :{self.bound_http_port}, SOCKS5 :{self.bound_socks_port}, "
                 f"Ethernet-only :{self.bound_ethernet_pin_port}, Wi-Fi-only :{self.bound_wifi_pin_port}"
             )
             loop.run_forever()

@@ -1016,7 +1016,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
 
         meta_left = ctk.CTkLabel(
             meta_box,
-            text="IP: —\nRouter: —",
+            text="IP: Unknown\nRouter: Unknown",
             font=ctk.CTkFont(family="Consolas", size=10),
             justify="left",
             anchor="w",
@@ -1025,7 +1025,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
 
         meta_right = ctk.CTkLabel(
             meta_box,
-            text="Priority: —\nMax Link: —",
+            text="Priority: Unknown\nMax Link: Unknown",
             font=ctk.CTkFont(family="Consolas", size=10),
             justify="right",
             anchor="e",
@@ -1222,7 +1222,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
 
             addr_lbl = ctk.CTkLabel(
                 box,
-                text="127.0.0.1:—",
+                text="127.0.0.1",
                 font=ctk.CTkFont(family="Consolas", size=11),
             )
             addr_lbl.grid(row=0, column=1, padx=(4, 8), pady=(8, 0), sticky="e")
@@ -1727,8 +1727,8 @@ class NetSwitcherApp(Panels, ctk.CTk):
             is_online = False
             if adapter is None:
                 pill_state = ("Not selected", t.bg_well, t.text_muted)
-                left_txt = "IP: —\nRouter: —"
-                right_txt = "Priority: —\nMax Link: —"
+                left_txt = "IP: Unknown\nRouter: Unknown"
+                right_txt = "Priority: Unknown\nMax Link: Unknown"
             else:
                 if adapter.status.lower() == "disabled":
                     pill_state = ("Disabled", t.bg_well, t.text_muted)
@@ -1748,7 +1748,7 @@ class NetSwitcherApp(Panels, ctk.CTk):
                     pill_state = (f"● {adapter.status}", t.err_bg, t.err_color)
 
                 if adapter.metric is None:
-                    priority_txt = "—"
+                    priority_txt = "Unknown"
                 elif adapter.auto_metric:
                     priority_txt = f"Auto ({adapter.metric})"
                 elif adapter.metric <= 10:
@@ -1757,8 +1757,8 @@ class NetSwitcherApp(Panels, ctk.CTk):
                     priority_txt = f"Standby ({adapter.metric})"
                 else:
                     priority_txt = f"Balanced ({adapter.metric})"
-                left_txt = f"IP: {adapter.ipv4 or '—'}\nRouter: {adapter.gateway or '—'}"
-                right_txt = f"Priority: {priority_txt}\nMax Link: {adapter.link_speed or '—'}"
+                left_txt = f"IP: {adapter.ipv4 or 'Unknown'}\nRouter: {adapter.gateway or 'Unknown'}"
+                right_txt = f"Priority: {priority_txt}\nMax Link: {adapter.link_speed or 'Unknown'}"
 
             self._set_if_changed(
                 f"pill_{key}",
